@@ -3,7 +3,8 @@
 #   docker build --target dev  -t geoheat-api-dev ./backend (adds pytest, ruff; used by docker-compose.yml)
 #
 # rasterio / geopandas / pyproj ship manylinux wheels with GDAL & PROJ bundled,
-# so no system GDAL is needed. postgresql-client provides pg_dump/psql.
+# so no system GDAL is needed. The rasterio wheel still loads the system libexpat,
+# which the slim image does not include. postgresql-client provides pg_dump/psql.
 
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -11,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client \
+    && apt-get install -y --no-install-recommends libexpat1 postgresql-client \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 appuser
 WORKDIR /app
