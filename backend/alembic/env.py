@@ -54,6 +54,10 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # The application lives in ``public``. The postgis/postgis image also puts the
+        # TIGER geocoder and topology schemas on the search path, and ``alembic check``
+        # would report their tables as removed from the models.
+        connect_args={"options": "-csearch_path=public"},
     )
     with connectable.connect() as connection:
         context.configure(connection=connection, **COMMON)
