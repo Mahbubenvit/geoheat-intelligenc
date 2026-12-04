@@ -1,0 +1,92 @@
+# Production stack: PostGIS + API + worker + web (Caddy with automatic HTTPS).
+#
+#   cp .env.production.example .env        # fill in secrets, domain, contact e-mail
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml exec api python -m scripts.fetch_reference
+#   docker compose -f docker-compose.prod.yml exec api python -m scripts.seed
+#   docker compose -f docker-compose.prod.yml exec api python -m scripts.create_user --email you@example.org --role admin
+#
+# Only the web container publishes ports (80/443). The database and the API are
+# reachable inside the Docker network only. See docs/deployment.md.
+name: geoheat
+
+x-app: &app
+  build:
+    context: ./backend
+    target: prod
+  image: geoheat-api:latest
+  env_file: .env
+  environment: &app-env
+    GEOHEAT_ENVIRONMENT: production
+    GEOHEAT_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-geoheat}
+    GEOHEAT_WORKER_IN_PROCESS: "false"
+  volumes:
+    - appdata:/app/data
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-geoheat}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/db/init/01_extensions.sql:/docker-entrypoint-initdb.d/01_extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    shm_size: 256mb
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      MIGRATE_ON_START: "1"       # only the API migrates; the worker waits for it
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+    image: geoheat-web:latest
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pgdata:
+  appdata:        # rasters, reports, caches (back this up together with the database)
+  caddy_data:     # TLS certificates
+  caddy_config:

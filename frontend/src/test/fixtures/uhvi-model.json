@@ -1,0 +1,65 @@
+{
+ "components": {
+  "H": "Heat exposure",
+  "P": "Population density",
+  "G": "Lack of vegetation",
+  "B": "Built-up surface",
+  "S": "Social sensitivity"
+ },
+ "default_weights": {
+  "H": 0.4,
+  "P": 0.3,
+  "G": 0.2,
+  "B": 0.1,
+  "S": 0.0
+ },
+ "presets": {
+  "default": {
+   "H": 0.4,
+   "P": 0.3,
+   "G": 0.2,
+   "B": 0.1,
+   "S": 0.0
+  },
+  "equal": {
+   "H": 0.25,
+   "P": 0.25,
+   "G": 0.25,
+   "B": 0.25,
+   "S": 0.0
+  },
+  "heat_focused": {
+   "H": 0.6,
+   "P": 0.2,
+   "G": 0.1,
+   "B": 0.1,
+   "S": 0.0
+  },
+  "with_social": {
+   "H": 0.35,
+   "P": 0.2,
+   "G": 0.15,
+   "B": 0.1,
+   "S": 0.2
+  }
+ },
+ "classification_methods": [
+  "equal_interval",
+  "quantile",
+  "jenks"
+ ],
+ "classes": [
+  "Very Low",
+  "Low",
+  "Moderate",
+  "High",
+  "Very High"
+ ],
+ "equal_interval_breaks": [
+  20.0,
+  40.0,
+  60.0,
+  80.0
+ ],
+ "caveat": "Initial, unvalidated weighting of within-city relative scores; presets are starting points, not calibrated models. Use a sensitivity job to see how much the map depends on them."
+}

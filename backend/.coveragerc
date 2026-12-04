@@ -1,0 +1,9 @@
+[run]
+source = app
+omit =
+    app/worker/__main__.py
+
+[report]
+fail_under = 90
+show_missing = false
+skip_covered = true

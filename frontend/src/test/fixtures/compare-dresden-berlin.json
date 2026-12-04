@@ -1,0 +1,116 @@
+{
+ "cities": [
+  {
+   "city_id": 835,
+   "city_name": "Dresden",
+   "country_iso": "DEU",
+   "heat": {
+    "day": {
+     "observation_date": "2026-08-15",
+     "mean_lst_c": 40.43,
+     "min_lst_c": 28.06,
+     "max_lst_c": 57.97,
+     "median_lst_c": 40.84,
+     "anomaly_c": 1.71,
+     "hotspot_area_km2": 50.01,
+     "valid_pixel_fraction": 0.983,
+     "source": "x x – x",
+     "spatial_resolution_m": 30.0,
+     "is_sample": false
+    },
+    "night": {
+     "observation_date": "2026-06-25",
+     "mean_lst_c": 26.71,
+     "min_lst_c": 23.39,
+     "max_lst_c": 31.17,
+     "median_lst_c": 26.65,
+     "anomaly_c": null,
+     "hotspot_area_km2": 65.26,
+     "valid_pixel_fraction": 0.956,
+     "source": "x x – x",
+     "spatial_resolution_m": 1000.0,
+     "is_sample": false
+    }
+   },
+   "vegetation": {
+    "observation_date": "2026-08-27",
+    "mean_ndvi": 0.59,
+    "vegetation_percentage": 81.3,
+    "ndvi_vegetation_threshold": 0.3,
+    "low_vegetation_area_km2": 60.22,
+    "valid_pixel_fraction": 0.98,
+    "source": "x – x",
+    "is_sample": false
+   },
+   "population": {
+    "source": "WorldPop",
+    "year": 2020,
+    "grid_cells": 5297,
+    "nodata_cells": 0,
+    "resolution_m": 250.0,
+    "population_in_grid": 526847.0,
+    "population_high_or_very_high_uhvi": 353039.0,
+    "population_covered_by_uhvi": 526847.0,
+    "is_sample": false
+   },
+   "vulnerability": {
+    "model_version": "uhvi-0.3",
+    "weights": {
+     "B": 0.1,
+     "G": 0.2,
+     "H": 0.4,
+     "P": 0.3,
+     "S": 0.0
+    },
+    "analysis_date": "2026-12-03T08:40:07.879203Z",
+    "analysis_job_id": null,
+    "units": 5297,
+    "scored_units": 5248,
+    "mean_uhvi": 41.65,
+    "class_counts": {
+     "Very Low": 1139,
+     "Low": 965,
+     "Very High": 755,
+     "High": 1155,
+     "No data": 49,
+     "Moderate": 1234
+    },
+    "is_sample": false
+   },
+   "green_space": null,
+   "contains_sample_data": false,
+   "notes": [
+    "LST is land surface temperature from thermal imagery, not air temperature.",
+    "UHVI weights are an initial, unvalidated model; see model_version and weights.",
+    "No green-space polygons loaded for this city yet."
+   ]
+  },
+  {
+   "city_id": 99,
+   "city_name": "Berlin",
+   "country_iso": "DEU",
+   "heat": null,
+   "vegetation": null,
+   "population": null,
+   "vulnerability": null,
+   "green_space": null,
+   "contains_sample_data": false,
+   "notes": [
+    "No land surface temperature data processed for this city yet.",
+    "No NDVI data processed for this city yet.",
+    "No gridded population data processed for this city yet.",
+    "No vulnerability index computed for this city yet.",
+    "No green-space polygons loaded for this city yet.",
+    "Administrative boundary not yet retrieved."
+   ]
+  }
+ ],
+ "metrics": [
+  "heat.day.mean_lst_c",
+  "heat.day.hotspot_area_km2",
+  "vegetation.mean_ndvi",
+  "vegetation.vegetation_percentage",
+  "population.population_high_or_very_high_uhvi",
+  "vulnerability.mean_uhvi"
+ ]
+}

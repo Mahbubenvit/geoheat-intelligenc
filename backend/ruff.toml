@@ -1,0 +1,27 @@
+# Lint rules checked in CI (`ruff check .`). Kept deliberately small: errors,
+# likely bugs, imports, modern syntax and timezone-safety.
+target-version = "py312"
+line-length = 120
+extend-exclude = ["data"]
+
+[lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # import order
+  "B",        # bugbear (likely bugs)
+  "UP",       # pyupgrade
+  "C4",       # comprehensions
+  "DTZ",      # naive datetimes
+  "RUF",      # ruff-specific
+]
+ignore = [
+  "E501",     # long lines are allowed (readability over wrapping; no formatter enforced)
+  "B008",     # FastAPI's Depends(...) in defaults is the documented pattern
+  "UP046",    # pydantic generic models keep the Generic[T] form
+  "RUF001", "RUF002", "RUF003",  # intentional Unicode (°, ², –, ×) in text and docs
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["B011"]
+"alembic/versions/**" = ["E501"]

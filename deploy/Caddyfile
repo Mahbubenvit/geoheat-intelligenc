@@ -1,0 +1,51 @@
+# GeoHeat Intelligence – web server (Caddy 2).
+# SITE_ADDRESS: your domain (e.g. geoheat.example.org) → automatic HTTPS via Let's Encrypt,
+#               or ":80" (default) for plain HTTP on a local machine / behind another proxy.
+{
+	email {$ACME_EMAIL:admin@localhost}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	log {
+		output stdout
+		format console
+	}
+
+	# API, OpenAPI docs and Swagger UI → FastAPI
+	@api path /api/* /docs /docs/* /redoc /openapi.json
+	handle @api {
+		request_body {
+			max_size 110MB
+		}
+		reverse_proxy api:8000 {
+			# report PDFs with maps and the satellite scene search can take a while
+			transport http {
+				read_timeout 120s
+			}
+		}
+	}
+
+	# Single-page app
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		header {
+			# Map tiles and styles come from OpenFreeMap; everything else is same-origin.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		}
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), camera=(), microphone=()"
+		-Server
+	}
+}

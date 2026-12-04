@@ -1,0 +1,38 @@
+# Environment
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+
+# Data: downloaded datasets and processed rasters never go into git
+backend/data/cache/
+backend/data/rasters/
+backend/data/reports/
+*.tif
+*.tiff
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Test output
+backend/.coverage
+backend/coverage.xml
+backend/htmlcov/
+frontend/coverage/
+
+# Production backups
+backups/

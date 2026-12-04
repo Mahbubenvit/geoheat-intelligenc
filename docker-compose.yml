@@ -1,0 +1,88 @@
+# Local development stack (hot reload, dev tools). Production: docker-compose.prod.yml.
+#   docker compose up -d db                 # database only
+#   docker compose up --build               # database + API
+#   docker compose run --rm api alembic upgrade head
+#   docker compose run --rm api python -m scripts.seed --with-sample-analysis
+#   docker compose run --rm api python -m scripts.create_user --email you@example.org --role admin
+#   docker compose run --rm api pytest
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-geoheat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geoheat}
+      POSTGRES_DB: ${POSTGRES_DB:-geoheat}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-geoheat} -d ${POSTGRES_DB:-geoheat}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      target: dev
+    env_file: .env
+    environment:
+      GEOHEAT_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-geoheat}:${POSTGRES_PASSWORD:-geoheat}@db:5432/${POSTGRES_DB:-geoheat}
+      GEOHEAT_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-geoheat}:${POSTGRES_PASSWORD:-geoheat}@db:5432/geoheat_test
+      GEOHEAT_DATA_CACHE_DIR: /app/data/cache
+      GEOHEAT_REPORT_STORAGE_DIR: /app/data/reports
+      GEOHEAT_RASTER_STORAGE_URL: file:///app/data/rasters
+      GEOHEAT_WORKER_IN_PROCESS: "false"   # jobs run in the 'worker' service below
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Background job worker (DB-backed queue; scale with `--scale worker=3`).
+  worker:
+    build:
+      context: ./backend
+      target: dev
+    env_file: .env
+    environment:
+      GEOHEAT_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-geoheat}:${POSTGRES_PASSWORD:-geoheat}@db:5432/${POSTGRES_DB:-geoheat}
+      GEOHEAT_REPORT_STORAGE_DIR: /app/data/reports
+      GEOHEAT_RASTER_STORAGE_URL: file:///app/data/rasters
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    command: python -m app.worker
+
+  # React + MapLibre frontend (Vite dev server with hot reload).
+  # The browser only talks to Vite on :5173, which proxies /api to the api service.
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    environment:
+      API_PROXY_TARGET: http://api:8000
+      VITE_HOST: 0.0.0.0
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules   # keep Linux node_modules out of your folder
+    depends_on:
+      - api
+    command: sh -c "npm ci && npm run dev"
+
+volumes:
+  pgdata:
+  frontend_node_modules:

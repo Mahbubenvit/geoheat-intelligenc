@@ -1,0 +1,37 @@
+# Always use prebuilt wheels when any compatible one exists. Without this, pip
+# may pick a newer release that only has wheels for newer macOS and try to
+# compile it (rasterio needs GDAL ≥ 3.8 to build) – see README › Troubleshooting.
+--prefer-binary
+
+# Web / API
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic[email]>=2.7
+pydantic-settings>=2.3
+python-multipart>=0.0.9   # form login + file uploads
+
+# Security
+argon2-cffi>=23.1         # Argon2id password hashing
+PyJWT>=2.8                # JWT access tokens
+
+# Reports
+reportlab>=4.0            # PDF generation (BSD licence)
+matplotlib>=3.8           # maps and charts in PDF reports (PSF-based licence)
+
+# Database
+sqlalchemy>=2.0.30
+geoalchemy2>=0.15
+alembic>=1.13
+psycopg[binary]>=3.1
+
+# Geospatial
+shapely>=2.0
+pyproj>=3.6
+geopandas>=1.0
+rasterio>=1.3
+numpy>=1.26
+
+# Open-data access (Stage 5): STAC search + Planetary Computer URL signing, HTTP APIs
+httpx>=0.27
+pystac-client>=0.8
+planetary-computer>=1.0
