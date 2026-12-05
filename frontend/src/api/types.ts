@@ -15,6 +15,7 @@ export type ScenePass = S["ScenePass"];
 export type HeatSummary = S["HeatSummary"];
 export type TemperatureStat = S["TemperatureStatOut"];
 export type VegetationStat = S["VegetationStatOut"];
+export type HistoryPass = S["HistoryPass"];
 export type LstModelReport = S["LstModelReport"];
 export type UserOut = S["UserOut"];
 export type JobOut = S["JobOut"];

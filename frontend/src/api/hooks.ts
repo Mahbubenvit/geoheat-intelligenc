@@ -12,6 +12,7 @@ import type {
   CityStatistics,
   Dashboard,
   GreenSpaceProps,
+  HistoryPass,
   JobOut,
   LstModelReport,
   Page,
@@ -71,18 +72,29 @@ export function useCityStatistics(id: number | null) {
 const STATS_LIMIT = 200;
 
 /** Temperature statistics for every stored satellite pass. */
-export function useCityHeat(id: number) {
+export function useCityHeat(id: number | null) {
   return useQuery({
     queryKey: ["city-heat", id],
     queryFn: ({ signal }) => api.get<Page<TemperatureStat>>(`/api/cities/${id}/heat`, { limit: STATS_LIMIT }, signal),
+    enabled: id !== null,
   });
 }
 
 /** Vegetation (NDVI) statistics for every stored satellite pass. */
-export function useCityVegetation(id: number) {
+export function useCityVegetation(id: number | null) {
   return useQuery({
     queryKey: ["city-vegetation", id],
     queryFn: ({ signal }) => api.get<Page<VegetationStat>>(`/api/cities/${id}/vegetation`, { limit: STATS_LIMIT }, signal),
+    enabled: id !== null,
+  });
+}
+
+/** Year-round passes (numbers only), filled in by `python -m scripts.backfill`. */
+export function useCityHistory(id: number | null) {
+  return useQuery({
+    queryKey: ["city-history", id],
+    queryFn: ({ signal }) => api.get<HistoryPass[]>(`/api/cities/${id}/history`, undefined, signal),
+    enabled: id !== null,
   });
 }
 

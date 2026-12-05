@@ -24,6 +24,8 @@ import Sidebar from "./components/Sidebar";
 import StatCards from "./components/StatCards";
 import WelcomePanel from "./components/WelcomePanel";
 import { DASHBOARD_MODULES, MODULES, type MapLayerId, type ModuleId } from "./lib/layers";
+import { fmtDate } from "./lib/format";
+import { selectDay, usePasses } from "./lib/passes";
 import { useHashParam } from "./lib/useHashState";
 import { useMediaQuery } from "./lib/useMediaQuery";
 
@@ -45,6 +47,7 @@ export default function App() {
   const [cityParam, setCityParam] = useHashParam("city");
   const [viewParam, setViewParam] = useHashParam("view");
   const [compareParam, setCompareParam] = useHashParam("compare");
+  const [dateParam, setDateParam] = useHashParam("date");
   const [focus, setFocus] = useState<{ lon: number; lat: number; key: number } | null>(null);
   const module = MODULES.find((m) => m.id === moduleParam) ?? MODULES[0]!;
   const cityId = cityParam && /^\d+$/.test(cityParam) ? Number(cityParam) : null;
@@ -69,6 +72,7 @@ export default function App() {
   const cities = useCitiesInView(bbox);
   const city = useCity(cityId);
   const stats = useCityStatistics(cityId);
+  const day = selectDay(usePasses(cityId), dateParam);
   const vulnerability = useVulnerability(cityId);
   const population = usePopulation(cityId, activeLayer === "population");
   const green = useGreenSpaces(cityId, showGreen);
@@ -135,7 +139,13 @@ export default function App() {
 
         {cityId !== null && (
           <div className="z-10 shrink-0 border-b border-slate-200 bg-slate-50 p-2">
-            <StatCards stats={stats.data} loading={stats.isLoading} />
+            {day && (
+              <p role="status" className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                <span>Showing temperature and vegetation for <b>{fmtDate(day.date)}</b>. Maps and the index stay on the latest analysis.</span>
+                <button type="button" onClick={() => setDateParam(null)} className="font-medium text-orange-700 underline">Back to latest</button>
+              </p>
+            )}
+            <StatCards stats={stats.data} loading={stats.isLoading} day={day} />
           </div>
         )}
 

@@ -29,6 +29,7 @@ from app.schemas.common import Feature, FeatureCollection, Page
 from app.schemas.domain import (
     CityDashboard,
     CityStatistics,
+    HistoryPass,
     LstModelReport,
     ObservationOut,
     Provenance,
@@ -158,6 +159,17 @@ def city_dashboard(city_id: int, db: DbSession):
     from app.services.dashboard import city_dashboard as build
 
     return build(db, city_id)
+
+
+@router.get("/history", response_model=list[HistoryPass])
+def city_history(city_id: int, db: DbSession):
+    """Year-round temperature and NDVI per satellite pass, newest first, filled in with
+    `python -m scripts.backfill`. Separate from the analysis behind the maps."""
+    from app.services import history
+
+    city = ensure_city(db, city_id)
+    rows = history.read(city.city_code)
+    return [r for r in reversed(rows) if r["usable"]]
 
 
 @router.get("/ai-model", response_model=LstModelReport | None)

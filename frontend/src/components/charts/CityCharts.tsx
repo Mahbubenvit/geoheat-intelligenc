@@ -66,7 +66,7 @@ export function HistogramChart({ hist, title, unit, digits, color, breaks, takea
 }
 
 // ----------------------------------------------------------------------------- time series
-export function TemperatureSeries({ points }: { points: TempPoint[] }) {
+export function TemperatureSeries({ points, selected }: { points: TempPoint[]; selected?: string | null }) {
   const series = new Map<string, { t: number; mean: number; err: [number, number]; p: TempPoint }[]>();
   for (const p of points) {
     if (p.mean_c === null) continue;
@@ -100,6 +100,7 @@ export function TemperatureSeries({ points }: { points: TempPoint[] }) {
               domain={[(min: number) => Math.floor(Math.min(min, ...all.map((d) => d.mean - d.err[0])) - 1),
                 (max: number) => Math.ceil(Math.max(max, ...all.map((d) => d.mean + d.err[1])) + 1)]} />
             <ZAxis range={[60, 60]} />
+            {selected && <ReferenceLine x={Date.parse(selected)} stroke="#0f172a" strokeDasharray="4 3" />}
             <Tooltip contentStyle={tooltipStyle} cursor={{ strokeDasharray: "0" }}
               content={({ payload }) => {
                 const d = payload?.[0]?.payload as { p: TempPoint } | undefined;
@@ -124,7 +125,7 @@ export function TemperatureSeries({ points }: { points: TempPoint[] }) {
   );
 }
 
-export function VegetationSeries({ points }: { points: VegPoint[] }) {
+export function VegetationSeries({ points, selected }: { points: VegPoint[]; selected?: string | null }) {
   const title = "Vegetation per Sentinel-2 scene";
   const data = points.filter((p) => p.mean_ndvi !== null).map((p) => ({ ...p, t: Date.parse(p.date) }));
   if (data.length === 0) return <ChartCard title={title}><EmptyChart>No NDVI statistics stored yet.</EmptyChart></ChartCard>;
@@ -143,6 +144,7 @@ export function VegetationSeries({ points }: { points: VegPoint[] }) {
               tick={AXIS} tickLine={false} tickFormatter={(t: number) => fmtDate(new Date(t).toISOString())} />
             <YAxis dataKey="mean_ndvi" type="number" domain={[0, 1]} tick={AXIS} tickLine={false} axisLine={false} />
             <ZAxis range={[60, 60]} />
+            {selected && <ReferenceLine x={Date.parse(selected)} stroke="#0f172a" strokeDasharray="4 3" />}
             <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [n === "mean_ndvi" ? fmtNumber(Number(v), 3) : v, n === "mean_ndvi" ? "Mean NDVI" : n]}
               labelFormatter={() => ""} />
             <Scatter name="Mean NDVI" data={data} fill={SERIES.ndvi} isAnimationActive={false} />

@@ -44,7 +44,7 @@ backend/
   alembic/           migrations (source of truth for the schema)
   db/                PostGIS init scripts, generated schema.sql
   scripts/           seed, fetch_reference, sample data, create_user, ingest, analyze, smoke_test.sh, dump_schema.sh
-  tests/             pytest suite (251 tests, real PostGIS, 94 % coverage)
+  tests/             pytest suite (254 tests, real PostGIS, 94 % coverage)
   Dockerfile         dev and prod images (prod: non-root, app code only)
 frontend/
   src/api/           typed API client (types generated from the backend's OpenAPI) + React Query hooks
@@ -154,7 +154,7 @@ For a separate worker, set it to `false` and run `python -m app.worker` in a sec
 
 | What | Command (from `backend/`) |
 |---|---|
-| Everything (251 tests) | `pytest` |
+| Everything (254 tests) | `pytest` |
 | With coverage (fails under 90 %) | `pytest --cov` |
 | Lint | `ruff check .` |
 | GIS analysis pipeline (synthetic city with known answers) | `pytest tests/test_analysis.py` |
@@ -171,7 +171,7 @@ For a separate worker, set it to `false` and run `python -m app.worker` in a sec
 | Background jobs, including concurrent workers | `pytest tests/test_api_analysis.py` |
 | Reports (PDF/JSON) | `pytest tests/test_api_reports.py` |
 | UHVI maths (no DB needed) | `pytest tests/test_uhvi.py` |
-| Frontend unit/component tests (73) | `cd frontend && npm test` |
+| Frontend unit/component tests (75) | `cd frontend && npm test` |
 | Frontend coverage (fails under 60 % lines) / lint | `npm run test:coverage` / `npm run lint` |
 | Frontend type check / production build | `npm run typecheck` / `npm run build` |
 | Live end-to-end check against a running server | `BASE=http://localhost:8000/api ADMIN_EMAIL=… ADMIN_PASSWORD=… scripts/smoke_test.sh` |
@@ -319,6 +319,18 @@ Anyone, without an account, can open a city and pick a date under **Browse by da
 surface temperature or NDVI, with the satellite and resolution. Only dates already processed are listed, and
 nothing is downloaded or recomputed. The vulnerability index doesn't follow this choice; the panel lists the
 satellite dates it was built from.
+
+### Year-round history
+
+```bash
+cd backend && source .venv/bin/activate
+python -m scripts.backfill --city DEU-DRESDEN        # last 12 months
+```
+
+Measures every Landsat (temperature) and Sentinel-2 (NDVI) pass with at most 60 % scene cloud, keeps passes
+where at least half of the city is usable, stores only the numbers and deletes the images. The dates appear
+under **Browse by date**; maps, the vulnerability index, headline cards and the AI model are not affected.
+Safe to stop and re-run, and re-running later adds new passes.
 
 ### Choosing satellite dates
 

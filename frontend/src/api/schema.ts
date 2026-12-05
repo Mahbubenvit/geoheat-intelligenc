@@ -318,6 +318,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cities/{city_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City History
+         * @description Year-round temperature and NDVI per satellite pass, newest first, filled in with
+         *     `python -m scripts.backfill`. Separate from the analysis behind the maps.
+         */
+        get: operations["city_history_api_cities__city_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cities/{city_id}/ai-model": {
         parameters: {
             query?: never;
@@ -1449,6 +1470,41 @@ export interface components {
             count: number;
             /** Class */
             class?: string | null;
+        };
+        /** HistoryPass */
+        HistoryPass: {
+            /** Scene Id */
+            scene_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "temperature" | "vegetation";
+            /** Satellite */
+            satellite: string | null;
+            /** Sensor */
+            sensor: string;
+            /** Resolution M */
+            resolution_m: number;
+            /** Valid Pixel Fraction */
+            valid_pixel_fraction: number;
+            /** Mean Lst C */
+            mean_lst_c?: number | null;
+            /** Min Lst C */
+            min_lst_c?: number | null;
+            /** Max Lst C */
+            max_lst_c?: number | null;
+            /** Mean Ndvi */
+            mean_ndvi?: number | null;
+            /** Vegetation Percentage */
+            vegetation_percentage?: number | null;
+            /** Ndvi Threshold */
+            ndvi_threshold?: number | null;
         };
         /**
          * IngestParams
@@ -2830,6 +2886,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityDashboard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    city_history_api_cities__city_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                city_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPass"][];
                 };
             };
             /** @description Validation Error */

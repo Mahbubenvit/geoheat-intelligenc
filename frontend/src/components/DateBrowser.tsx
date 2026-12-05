@@ -1,18 +1,11 @@
 import { CalendarSearch } from "lucide-react";
-import { useState } from "react";
-
-import { useCityHeat, useCityVegetation } from "../api/hooks";
-import type { TemperatureStat, VegetationStat } from "../api/types";
 import { fmtDate, fmtNdvi, fmtNumber, fmtPercent, fmtTemp } from "../lib/format";
+import { type Source, type Temperature, usePasses, type Vegetation } from "../lib/passes";
+import { useHashParam } from "../lib/useHashState";
+import DateCalendar from "./DateCalendar";
 import SampleBadge from "./SampleBadge";
 
-/** Real measurements hide synthetic ones, so the two are never listed together. */
-function preferReal<T extends { is_sample: boolean }>(rows: T[]): T[] {
-  const real = rows.filter((r) => !r.is_sample);
-  return real.length ? real : rows;
-}
-
-function source(p: TemperatureStat["provenance"]) {
+function source(p: Source) {
   return `${p.satellite} ${p.sensor} · ${fmtNumber(p.spatial_resolution_m)} m`;
 }
 
@@ -33,9 +26,9 @@ function Values({ title, sample, note, rows }: { title: string; sample: boolean;
   );
 }
 
-const temperature = (t: TemperatureStat) => (
+const temperature = (t: Temperature) => (
   <Values
-    key={`t${t.id}`}
+    key={`t${t.key}`}
     title={`${t.time_of_day === "day" ? "Day" : "Night"} surface temperature`}
     sample={t.is_sample}
     note={source(t.provenance)}
@@ -47,9 +40,9 @@ const temperature = (t: TemperatureStat) => (
   />
 );
 
-const vegetation = (v: VegetationStat) => (
+const vegetation = (v: Vegetation) => (
   <Values
-    key={`v${v.id}`}
+    key={`v${v.key}`}
     title="Vegetation"
     sample={v.is_sample}
     note={source(v.provenance)}
@@ -61,17 +54,34 @@ const vegetation = (v: VegetationStat) => (
   />
 );
 
+/** The row closest in time to `date` (the earlier one on a tie). */
+function nearest<T extends { observation_date: string }>(rows: T[], date: string): T | undefined {
+  const gap = (r: T) => Math.abs(Date.parse(r.observation_date) - Date.parse(date));
+  return [...rows].sort((a, b) => gap(a) - gap(b) || a.observation_date.localeCompare(b.observation_date))[0];
+}
+
+/** Says a value is missing and offers the closest date that has it – never borrows the value. */
+function Missing({ what, near, value, onSelect }: { what: string; near: string | undefined; value: string; onSelect: (date: string) => void }) {
+  return (
+    <div className="mt-2 text-sm">
+      <p className="text-slate-400">{what}: no data for this date.</p>
+      {near && (
+        <p className="text-xs text-slate-600">
+          Nearest:{" "}
+          <button type="button" onClick={() => onSelect(near)} className="font-medium text-orange-700 underline">{fmtDate(near)}</button>
+          {" "}({value})
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Pick any satellite date already processed for the city and read that day's values.
  * Read-only and open to everyone: it never downloads or recomputes anything. */
 export default function DateBrowser({ cityId }: { cityId: number }) {
-  const heatQuery = useCityHeat(cityId);
-  const vegQuery = useCityVegetation(cityId);
-  const [chosen, setChosen] = useState<string | null>(null);
-
-  const heat = preferReal(heatQuery.data?.items ?? []);
-  const veg = preferReal(vegQuery.data?.items ?? []);
-  const dates = [...new Set([...heat, ...veg].map((r) => r.observation_date))].sort().reverse();
-  const date = chosen && dates.includes(chosen) ? chosen : dates[0];
+  const { heat, veg, dates, loading, failed } = usePasses(cityId);
+  const [chosen, setChosen] = useHashParam("date");
+  const date = chosen && dates.includes(chosen) ? chosen : null;
 
   const kinds = (d: string) =>
     [
@@ -82,8 +92,8 @@ export default function DateBrowser({ cityId }: { cityId: number }) {
 
   const dayHeat = heat.filter((t) => t.observation_date === date);
   const dayVeg = veg.filter((v) => v.observation_date === date);
-  const loading = heatQuery.isLoading || vegQuery.isLoading;
-  const failed = heatQuery.isError || vegQuery.isError;
+  const nearHeat = date ? nearest(heat.filter((t) => t.time_of_day === "day" && t.mean_lst_c != null), date) : undefined;
+  const nearVeg = date ? nearest(veg.filter((v) => v.mean_ndvi != null), date) : undefined;
 
   return (
     <section className="border-t border-slate-100 py-3" aria-labelledby="dates-h">
@@ -91,22 +101,36 @@ export default function DateBrowser({ cityId }: { cityId: number }) {
         <CalendarSearch className="h-3.5 w-3.5" aria-hidden /> Browse by date
       </h3>
       {loading ? <p className="text-sm text-slate-400">Loading dates…</p>
-        : failed && !date ? <p className="text-sm text-slate-400">Dates could not be loaded.</p>
-        : !date ? <p className="text-sm text-slate-400">No processed satellite dates yet.</p>
+        : failed && dates.length === 0 ? <p className="text-sm text-slate-400">Dates could not be loaded.</p>
+        : dates.length === 0 ? <p className="text-sm text-slate-400">No processed satellite dates yet.</p>
         : (
           <>
-            <select
-              aria-label="Satellite date"
-              value={date}
-              onChange={(e) => setChosen(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900"
-            >
-              {dates.map((d) => <option key={d} value={d}>{fmtDate(d)} · {kinds(d)}</option>)}
-            </select>
-            {dayHeat.map(temperature)}
-            {dayHeat.length === 0 && <p className="mt-2 text-sm text-slate-400">Surface temperature: no data for this date.</p>}
-            {dayVeg.map(vegetation)}
-            {dayVeg.length === 0 && <p className="mt-2 text-sm text-slate-400">Vegetation: no data for this date.</p>}
+            <DateCalendar
+              days={new Map(dates.map((d) => [d, {
+                temperature: heat.some((t) => t.observation_date === d),
+                vegetation: veg.some((v) => v.observation_date === d),
+                label: kinds(d),
+              }]))}
+              selected={date}
+              onSelect={setChosen}
+            />
+            {date !== null && (
+              <button type="button" onClick={() => setChosen(null)} className="mt-1 text-xs font-medium text-orange-700 underline">
+                Show latest analysis
+              </button>
+            )}
+            {date === null ? <p className="mt-2 text-xs text-slate-500">Pick a marked day to update the top cards and mark it on the charts.</p> : (
+              <>
+                {dayHeat.map(temperature)}
+                {dayHeat.length === 0 && (
+                  <Missing what="Surface temperature" near={nearHeat?.observation_date} value={fmtTemp(nearHeat?.mean_lst_c)} onSelect={setChosen} />
+                )}
+                {dayVeg.map(vegetation)}
+                {dayVeg.length === 0 && (
+                  <Missing what="Vegetation" near={nearVeg?.observation_date} value={`NDVI ${fmtNdvi(nearVeg?.mean_ndvi)}`} onSelect={setChosen} />
+                )}
+              </>
+            )}
             {failed && <p className="mt-1 text-xs text-slate-400">Some values could not be loaded.</p>}
           </>
         )}

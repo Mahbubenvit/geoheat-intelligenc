@@ -1,9 +1,11 @@
 import { AlertTriangle, Info, Loader2 } from "lucide-react";
 
-import { useDashboard } from "../api/hooks";
+import { useCityHistory, useDashboard } from "../api/hooks";
 import type { Hotspot } from "../api/types";
 import { COMPONENT_NAMES, fmtDate, fmtNumber, METHOD_LABELS } from "../lib/format";
 import type { ModuleId } from "../lib/layers";
+import { withHistory } from "../lib/series";
+import { useHashParam } from "../lib/useHashState";
 import {
   ContributionByClass, DriversChart, HistogramChart, HotspotTable, LstByBuiltup, LstNdviScatter, PopulationByClass,
   TemperatureSeries, VegetationSeries,
@@ -26,9 +28,12 @@ const HEADINGS: Partial<Record<ModuleId, string>> = {
 /** Module-specific chart dashboard for one city. */
 export default function Dashboard({ cityId, cityName, module, onShowOnMap }: Props) {
   const q = useDashboard(cityId);
+  const history = useCityHistory(cityId);
+  const [date] = useHashParam("date");
   if (q.isLoading) return <div className="flex h-full items-center justify-center text-sm text-slate-500"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading charts…</div>;
   if (q.error || !q.data) return <div role="alert" className="m-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">Could not load the dashboard: {q.error?.message}</div>;
   const d = q.data;
+  const series = withHistory(d.timeseries, history.data ?? []);
   const run = d.run;
   const h = d.histograms;
   const weights = run?.weights ?? {};
@@ -36,7 +41,7 @@ export default function Dashboard({ cityId, cityName, module, onShowOnMap }: Pro
 
   const heat = (
     <>
-      <TemperatureSeries points={d.timeseries.temperature} />
+      <TemperatureSeries points={series.temperature} selected={date} />
       <HistogramChart hist={h?.lst_day_c} title="Distribution of surface temperature" unit="°C" digits={0} color={SERIES.lst}
         takeaway={h?.lst_day_c ? <>Per 250 m cell, median of the Landsat scenes.</> : undefined} />
       <LstByBuiltup bins={d.lst_by_builtup} />
@@ -48,7 +53,7 @@ export default function Dashboard({ cityId, cityName, module, onShowOnMap }: Pro
       <LstNdviScatter data={d.lst_vs_ndvi} />
       <HistogramChart hist={h?.ndvi} title="Distribution of NDVI" unit="NDVI" digits={2} color={SERIES.ndvi}
         takeaway="Per 250 m cell (land only). Below 0.3 ≈ sparse or no vegetation; above 0.6 ≈ dense canopy or meadow." />
-      <VegetationSeries points={d.timeseries.vegetation} />
+      <VegetationSeries points={series.vegetation} selected={date} />
       <LstByBuiltup bins={d.lst_by_builtup} />
     </>
   );
@@ -105,7 +110,7 @@ export default function Dashboard({ cityId, cityName, module, onShowOnMap }: Pro
         </p>
       )}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        {run ? body : <TemperatureSeries points={d.timeseries.temperature} />}
+        {run ? body : <TemperatureSeries points={series.temperature} selected={date} />}
       </div>
       <ul className="mt-3 space-y-0.5 text-[11px] text-slate-500">
         {d.notes.filter((n) => !n.startsWith("SAMPLE")).map((n) => <li key={n}>• {n}</li>)}

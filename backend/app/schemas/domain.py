@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 import math
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
@@ -230,6 +232,22 @@ class LstModelReport(BaseModel):
     importance: list[LstModelImportance]
     cells: list[tuple[int, int, float, float]] = Field(
         description="[column west→east, row south→north, observed °C, predicted °C]")
+
+
+class HistoryPass(BaseModel):
+    scene_id: str
+    date: dt.date
+    kind: Literal["temperature", "vegetation"]
+    satellite: str | None
+    sensor: str
+    resolution_m: float
+    valid_pixel_fraction: float
+    mean_lst_c: float | None = None
+    min_lst_c: float | None = None
+    max_lst_c: float | None = None
+    mean_ndvi: float | None = None
+    vegetation_percentage: float | None = None
+    ndvi_threshold: float | None = None
 
 
 class GreenSpaceSummary(BaseModel):
