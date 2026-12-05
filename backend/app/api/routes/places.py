@@ -3,13 +3,13 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path, Query, Response
-from sqlalchemy import case, func, select
+from sqlalchemy import case, false, func, select, true
 
 from app.api.deps import DbSession, Pagination
 from app.core.errors import AppError, not_found
-from app.models import City, Country
+from app.models import City, Country, TemperatureStatistics, VulnerabilityResult
 from app.schemas.common import Feature, Page
-from app.schemas.domain import CityComparison, CityDetail, CityOut, CitySearchHit, CountryOut
+from app.schemas.domain import AnalysedCity, CityComparison, CityDetail, CityOut, CitySearchHit, CountryOut
 from app.services import stats
 from app.services.geo import geojson_expr, load_geojson
 from app.services.places import city_select, get_city_row, like_prefix
@@ -126,10 +126,34 @@ def search_cities(
     return [CitySearchHit(**{**r, "score": round(float(r["score"]), 3)}) for r in rows]
 
 
+MAX_COMPARE = 10
+
+
+@router.get("/cities/analysed", response_model=list[AnalysedCity])
+def analysed_cities(db: DbSession, response: Response):
+    """Cities that have processed results (land surface temperature or a UHVI run),
+    newest first. Used to pick cities for comparison; all other cities show "No data"."""
+    lst = (select(TemperatureStatistics.city_id.label("city_id"),
+                  TemperatureStatistics.observation_date.label("d"),
+                  TemperatureStatistics.is_sample.label("s"), false().label("u")))
+    uhvi = (select(VulnerabilityResult.city_id, func.date(VulnerabilityResult.analysis_date),
+                   VulnerabilityResult.is_sample, true()))
+    res = lst.union_all(uhvi).subquery()
+    agg = (select(res.c.city_id, func.max(res.c.d).label("latest_result"), func.bool_or(res.c.u).label("has_uhvi"),
+                  func.bool_and(res.c.s).label("is_sample")).group_by(res.c.city_id).subquery())
+    rows = db.execute(
+        city_select(agg.c.latest_result, agg.c.has_uhvi, agg.c.is_sample)
+        .join(agg, agg.c.city_id == City.id)
+        .order_by(agg.c.is_sample, agg.c.latest_result.desc(), City.name_ascii)
+    ).mappings().all()
+    response.headers["Cache-Control"] = "no-store"
+    return [AnalysedCity(**r) for r in rows]
+
+
 @router.get("/cities/compare", response_model=CityComparison)
 def compare_cities(
     db: DbSession,
-    ids: Annotated[str, Query(description="2–5 comma-separated city ids", examples=["835,1,2"])],
+    ids: Annotated[str, Query(description=f"2–{MAX_COMPARE} comma-separated city ids", examples=["835,1,2"])],
 ):
     """Side-by-side summary statistics. Each city's block states the dates and
     sources of its numbers; cities without processed data show nulls and notes,
@@ -138,8 +162,8 @@ def compare_cities(
         city_ids = list(dict.fromkeys(int(i) for i in ids.split(",") if i.strip()))
     except ValueError:
         raise AppError(422, "invalid_ids", "ids must be comma-separated integers") from None
-    if not 2 <= len(city_ids) <= 5:
-        raise AppError(422, "invalid_ids", "Provide between 2 and 5 distinct city ids")
+    if not 2 <= len(city_ids) <= MAX_COMPARE:
+        raise AppError(422, "invalid_ids", f"Provide between 2 and {MAX_COMPARE} distinct city ids")
     return CityComparison(
         cities=[stats.city_statistics(db, cid) for cid in city_ids],
         metrics=["heat.day.mean_lst_c", "heat.day.hotspot_area_km2", "vegetation.mean_ndvi",

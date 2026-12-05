@@ -88,7 +88,7 @@ export default function DataSources({ city }: { city: CityDetail }) {
   // When the job finishes, reload everything that may have changed for this city.
   useEffect(() => {
     if (status === "succeeded" || status === "failed") {
-      for (const key of ["city", "city-statistics", "green-spaces", "vulnerability", "population"])
+      for (const key of ["city", "city-statistics", "city-heat", "city-vegetation", "green-spaces", "vulnerability", "population"])
         queryClient.invalidateQueries({ queryKey: [key, city.id] });
     }
   }, [status, city.id, queryClient]);

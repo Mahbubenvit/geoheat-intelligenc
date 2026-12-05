@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "./client";
 import type {
+  AnalysedCity,
   ApiFeatureCollection,
   CityComparison,
   CityDetail,
@@ -12,12 +13,15 @@ import type {
   Dashboard,
   GreenSpaceProps,
   JobOut,
+  LstModelReport,
   Page,
   PopulationProps,
+  ReportOut,
   SceneList,
   SocialIndicator,
-  ReportOut,
+  TemperatureStat,
   UhviModel,
+  VegetationStat,
   VulnerabilityProps,
   ZoneCollection,
 } from "./types";
@@ -60,6 +64,25 @@ export function useCityStatistics(id: number | null) {
     queryKey: ["city-statistics", id],
     queryFn: ({ signal }) => api.get<CityStatistics>(`/api/cities/${id}/statistics`, undefined, signal),
     enabled: id !== null,
+  });
+}
+
+/** Largest page the statistics endpoints allow; results are newest first. */
+const STATS_LIMIT = 200;
+
+/** Temperature statistics for every stored satellite pass. */
+export function useCityHeat(id: number) {
+  return useQuery({
+    queryKey: ["city-heat", id],
+    queryFn: ({ signal }) => api.get<Page<TemperatureStat>>(`/api/cities/${id}/heat`, { limit: STATS_LIMIT }, signal),
+  });
+}
+
+/** Vegetation (NDVI) statistics for every stored satellite pass. */
+export function useCityVegetation(id: number) {
+  return useQuery({
+    queryKey: ["city-vegetation", id],
+    queryFn: ({ signal }) => api.get<Page<VegetationStat>>(`/api/cities/${id}/vegetation`, { limit: STATS_LIMIT }, signal),
   });
 }
 
@@ -126,13 +149,33 @@ export function useDashboard(id: number | null, enabled = true) {
   });
 }
 
+/** Most cities the comparison page shows at once (matches the API). */
+export const MAX_COMPARE = 10;
+
+/** Cities that have processed results, for quick picking in the comparison. */
+export function useAnalysedCities() {
+  return useQuery({
+    queryKey: ["analysed-cities"],
+    queryFn: ({ signal }) => api.get<AnalysedCity[]>("/api/cities/analysed", undefined, signal),
+    staleTime: 60_000,
+  });
+}
+
 export function useCompare(ids: number[]) {
   const key = [...ids].sort((a, b) => a - b).join(",");
   return useQuery({
     queryKey: ["compare", key],
     queryFn: ({ signal }) => api.get<CityComparison>("/api/cities/compare", { ids: ids.join(",") }, signal),
-    enabled: ids.length >= 2 && ids.length <= 5,
+    enabled: ids.length >= 2 && ids.length <= MAX_COMPARE,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useAiModel(id: number | null) {
+  return useQuery({
+    queryKey: ["ai-model", id],
+    queryFn: ({ signal }) => api.get<LstModelReport | null>(`/api/cities/${id}/ai-model`, undefined, signal),
+    enabled: id !== null,
   });
 }
 

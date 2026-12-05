@@ -1,7 +1,7 @@
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { AlertTriangle, Info, Loader2, Plus, X } from "lucide-react";
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { useCompare } from "../api/hooks";
+import { MAX_COMPARE, useAnalysedCities, useCompare } from "../api/hooks";
 import type { CitySearchHit, CityStatistics } from "../api/types";
 import { fmtCompact, fmtDate, fmtNumber, NO_DATA } from "../lib/format";
 import ChartCard, { EmptyChart } from "./charts/ChartCard";
@@ -66,12 +66,13 @@ function MetricChart({ metric, cities }: { metric: Metric; cities: CityStatistic
   const data = cities.map((c) => {
     const { value, note } = metric.get(c);
     const sample = !!(c.contains_sample_data);
-    return { name: c.city_name, value, note, sample, label: value === null ? NO_DATA : fmtNumber(value, metric.digits) };
+    // A missing value gets no bar (never a 0); the axis writes "No data" next to the city instead.
+    return { name: c.city_name, value, note, sample, label: value === null ? "" : fmtNumber(value, metric.digits) };
   });
   const present = data.filter((d) => d.value !== null);
   return (
     <ChartCard title={metric.title} footnote={metric.footnote}
-      table={{ columns: ["City", metric.unit, "Date / note"], rows: data.map((d) => [d.name, d.label, `${d.note ?? ""}${d.sample ? " (sample)" : ""}`]) }}>
+      table={{ columns: ["City", metric.unit, "Date / note"], rows: data.map((d) => [d.name, d.value === null ? NO_DATA : d.label, `${d.note ?? ""}${d.sample ? " (sample)" : ""}`]) }}>
       {present.length === 0 ? <EmptyChart>No city has this value yet.</EmptyChart> : (
         <div style={{ height: 28 * data.length + 16 }}>
           <ResponsiveContainer>
@@ -81,13 +82,21 @@ function MetricChart({ metric, cities }: { metric: Metric; cities: CityStatistic
                 tick={({ x, y, payload }) => {
                   const row = data.find((d) => d.name === payload.value);
                   return (
-                    <text x={x} y={y} dy={3} textAnchor="end" fontSize={11} fill="#334155">
-                      {payload.value}{row?.sample ? " *" : ""}
-                    </text>
+                    <g>
+                      <text x={x} y={y} dy={3} textAnchor="end" fontSize={11} fill="#334155">
+                        {payload.value}{row?.sample ? " *" : ""}
+                      </text>
+                      {row?.value === null && (
+                        <text x={Number(x) + 8} y={y} dy={3} textAnchor="start" fontSize={10} fill="#94a3b8">{NO_DATA}</text>
+                      )}
+                    </g>
                   );
                 }} />
               <Tooltip cursor={{ fill: "#f1f5f9" }} contentStyle={{ fontSize: 12, borderRadius: 8 }}
-                formatter={(v, _n, p) => [`${fmtNumber(Number(v), metric.digits)} ${metric.unit}`, (p?.payload as { note?: string }).note ?? metric.title]} />
+                formatter={(_v, _n, p) => {
+                  const row = p?.payload as { value: number | null; label: string; note?: string };
+                  return [row.value === null ? NO_DATA : `${row.label} ${metric.unit}`, row.note ?? metric.title];
+                }} />
               <Bar dataKey="value" radius={[0, 4, 4, 0]} isAnimationActive={false}>
                 {data.map((d) => <Cell key={d.name} fill={metric.color} fillOpacity={d.sample ? 0.35 : 1} />)}
                 <LabelList dataKey="label" position="right" fontSize={10} fill="#334155" />
@@ -100,14 +109,20 @@ function MetricChart({ metric, cities }: { metric: Metric; cities: CityStatistic
   );
 }
 
-/** City Comparison module: 2–5 cities side by side (GET /api/cities/compare). */
+const hasResults = (c: CityStatistics) => !!(c.heat || c.vegetation || c.vulnerability || c.population);
+
+/** City Comparison module: 2–10 cities side by side (GET /api/cities/compare). */
 export default function Comparison({ ids, onChange }: Props) {
   const q = useCompare(ids);
+  const analysed = useAnalysedCities();
   const cities = q.data?.cities ?? [];
-  const add = (hit: CitySearchHit) => {
-    if (!ids.includes(hit.id) && ids.length < 5) onChange([...ids, hit.id]);
+  const full = ids.length >= MAX_COMPARE;
+  const add = (hit: { id: number }) => {
+    if (!ids.includes(hit.id) && !full) onChange([...ids, hit.id]);
   };
   const anySample = cities.some((c) => c.contains_sample_data);
+  const withoutData = cities.filter((c) => !hasResults(c));
+  const suggestions = (analysed.data ?? []).filter((c) => !ids.includes(c.id));
   return (
     <div className="h-full overflow-y-auto bg-slate-50 p-3" aria-label="City comparison">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -119,11 +134,41 @@ export default function Comparison({ ids, onChange }: Props) {
               className="rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>
           </span>
         ))}
-        {ids.length < 5 && <div className="w-64"><CitySearch onSelect={add} placeholder="Add a city…" shortcut={false} /></div>}
+        {!full && (
+          <div className="w-64">
+            <CitySearch onSelect={(hit: CitySearchHit) => add(hit)} placeholder="Add a city…" shortcut={false} clearOnSelect />
+          </div>
+        )}
+        <span className="text-xs text-slate-500">{ids.length} / {MAX_COMPARE}</span>
         {q.isFetching && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
       </div>
+      {suggestions.length > 0 && !full && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Cities with results">
+          <span className="mr-1 text-xs font-medium text-slate-600">Cities with results:</span>
+          {suggestions.map((c) => (
+            <button key={c.id} type="button" onClick={() => add(c)}
+              className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-xs text-orange-900 hover:bg-orange-100">
+              <Plus className="h-3 w-3" /> {c.name}{c.is_sample ? " (sample)" : ""}
+            </button>
+          ))}
+        </div>
+      )}
+      {withoutData.length > 0 && ids.length >= 2 && (
+        <p className="mb-3 flex items-start gap-2 rounded-lg bg-sky-50 p-2.5 text-xs text-sky-900">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            <b>{withoutData.map((c) => c.city_name).join(", ")}</b> {withoutData.length === 1 ? "has" : "have"} no processed
+            results yet, so {withoutData.length === 1 ? "its" : "their"} rows show “No data”. Open the city, log in as an
+            analyst and use “Fetch open data for this city”, then “Run heat analysis” – or run
+            <code className="mx-1">scripts.ingest</code> and <code className="mx-1">scripts.analyze</code>.
+          </span>
+        </p>
+      )}
       {ids.length < 2 ? (
-        <p className="rounded-lg bg-white p-4 text-sm text-slate-600">Add two to five cities to compare them. Each value shows its own date and source; cities without processed data show “No data”.</p>
+        <p className="rounded-lg bg-white p-4 text-sm text-slate-600">
+          Add two to {MAX_COMPARE} cities to compare them: click a city with results above, or search for any city.
+          Each value shows its own date and source; cities without processed data show “No data”.
+        </p>
       ) : q.error ? (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{q.error.message}</p>
       ) : (

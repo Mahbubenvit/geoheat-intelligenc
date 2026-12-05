@@ -97,7 +97,7 @@ describe("App", () => {
     renderWithProviders(<App />);
     await userEvent.click(screen.getByRole("button", { name: /City Comparison/ }));
     expect(await screen.findByRole("heading", { name: "City comparison" })).toBeInTheDocument();
-    expect(screen.getByText(/Add two to five cities/)).toBeInTheDocument();
+    expect(screen.getByText(/Add two to 10 cities/)).toBeInTheDocument();
   });
 
   it("warns when the backend is down", async () => {

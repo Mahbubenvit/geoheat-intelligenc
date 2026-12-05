@@ -29,6 +29,7 @@ from app.schemas.common import Feature, FeatureCollection, Page
 from app.schemas.domain import (
     CityDashboard,
     CityStatistics,
+    LstModelReport,
     ObservationOut,
     Provenance,
     SceneList,
@@ -157,6 +158,17 @@ def city_dashboard(city_id: int, db: DbSession):
     from app.services.dashboard import city_dashboard as build
 
     return build(db, city_id)
+
+
+@router.get("/ai-model", response_model=LstModelReport | None)
+def city_ai_model(city_id: int, db: DbSession):
+    """Saved report of the surface-temperature model: accuracy on unseen blocks of the city,
+    input influence and held-out predictions per cell. `null` until trained with
+    `python -m scripts.train_lst_model`."""
+    from app.services.lst_model import load_report
+
+    ensure_city(db, city_id)
+    return load_report(db, city_id)
 
 
 @router.get("/priority-zones")

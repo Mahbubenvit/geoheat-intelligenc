@@ -4,11 +4,12 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
 import { api } from "./api/client";
 import {
-  type BBox, useCitiesInView, useCity, useCityStatistics, useGreenSpaces, usePopulation, usePriorityZones,
-  useVulnerability,
+  type BBox, MAX_COMPARE, useCitiesInView, useCity, useCityStatistics, useGreenSpaces, usePopulation,
+  usePriorityZones, useVulnerability,
 } from "./api/hooks";
 import type { ApiFeatureCollection, CitySearchHit, UhviRunMeta } from "./api/types";
 import { useAuth } from "./auth/AuthContext";
+import AiModel from "./components/AiModel";
 import CityPanel from "./components/CityPanel";
 import CitySearch from "./components/CitySearch";
 import Comparison from "./components/Comparison";
@@ -84,9 +85,9 @@ export default function App() {
   const hasDashboard = DASHBOARD_MODULES.includes(module.id);
   const showDashboard = hasDashboard && viewParam === "dashboard" && cityId !== null;
   const compareIds = (compareParam ?? (cityId !== null ? String(cityId) : ""))
-    .split(",").filter((x) => /^\d+$/.test(x)).map(Number).slice(0, 5);
+    .split(",").filter((x) => /^\d+$/.test(x)).map(Number).slice(0, MAX_COMPARE);
   const page = module.id === "comparison" ? "comparison" : module.id === "settings" ? "settings"
-    : module.id === "reports" ? "reports" : showDashboard ? "dashboard" : null;
+    : module.id === "reports" ? "reports" : module.id === "ai" ? "ai" : showDashboard ? "dashboard" : null;
   const zones = usePriorityZones(cityId, 10, module.id === "planner");
   const apiDown = health.isError;
 
@@ -190,6 +191,7 @@ export default function App() {
               {page === "comparison" && (
                 <Comparison ids={compareIds} onChange={(ids) => setCompareParam(ids.length ? ids.join(",") : "")} />
               )}
+              {page === "ai" && <AiModel key={cityId} cityId={cityId} cityName={city.data?.name} />}
               {page === "settings" && (
                 <ModelSettings cityId={cityId} cityName={city.data?.name} onRequestLogin={() => setLoginOpen(true)} />
               )}

@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BrainCircuit,
   FileText,
   Flame,
   Globe2,
@@ -34,7 +35,7 @@ export const DASHBOARD_MODULES: ModuleId[] = ["explorer", "heat", "population", 
 
 export type ModuleId =
   | "explorer" | "heat" | "population" | "vegetation" | "vulnerability"
-  | "planner" | "comparison" | "reports" | "settings";
+  | "ai" | "planner" | "comparison" | "reports" | "settings";
 
 export interface ModuleInfo {
   id: ModuleId;
@@ -53,6 +54,7 @@ export const MODULES: ModuleInfo[] = [
   { id: "population", label: "Population Exposure", icon: Users, layer: "population" },
   { id: "vegetation", label: "Vegetation Analysis", icon: Leaf, layer: "vegetation" },
   { id: "vulnerability", label: "Vulnerability Index", icon: ShieldAlert, layer: "uhvi" },
+  { id: "ai", label: "AI Temperature Model", icon: BrainCircuit },
   { id: "planner", label: "Climate Action Planner", icon: Sprout, layer: "uhvi" },
   { id: "comparison", label: "City Comparison", icon: BarChart3 },
   { id: "reports", label: "Reports and Exports", icon: FileText },

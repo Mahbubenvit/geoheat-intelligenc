@@ -7,6 +7,8 @@ exist, real data is always preferred; heat prefers the finest-resolution sensor.
 
 from __future__ import annotations
 
+import json
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import text
@@ -15,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import not_found
 
 _CITY_SQL = text("""
-    SELECT c.id, c.name, k.iso_code, c.population, (c.geometry IS NOT NULL) AS has_boundary
+    SELECT c.id, c.name, c.city_code, k.iso_code, c.population, (c.geometry IS NOT NULL) AS has_boundary
     FROM cities c JOIN countries k ON k.id = c.country_id WHERE c.id = :c
 """)
 
@@ -98,6 +100,41 @@ def _r(v, nd=2):
     return None if v is None else round(float(v), nd)
 
 
+def _uhvi_input_dates(db: Session, city_id: int, city_code: str, job_id: int | None,
+                      analysis_date: datetime) -> dict[str, list[str]] | None:
+    """Satellite dates behind a UHVI run, read from the run's ``run.json``. A recomputed
+    run has none of its own, so follow it back to the run its component scores came from.
+    Returns None when nothing was recorded (e.g. sample data)."""
+    from app.services.analysis import run_directory  # imported here: pulls in the raster stack
+
+    seen: set[int] = set()
+    while True:
+        path = run_directory(city_code, job_id, analysis_date) / "run.json"
+        if path.is_file():
+            break
+        if job_id is None or job_id in seen:
+            return None
+        seen.add(job_id)
+        source = db.execute(text("SELECT result_summary->>'input_run_date' FROM analysis_jobs WHERE id = :j"),
+                            {"j": job_id}).scalar_one_or_none()
+        if source is None:
+            return None
+        analysis_date = datetime.fromisoformat(source)
+        row = db.execute(text("""SELECT analysis_job_id FROM vulnerability_results
+                                 WHERE city_id = :c AND analysis_date = :d LIMIT 1"""),
+                         {"c": city_id, "d": analysis_date}).one_or_none()
+        if row is None:
+            return None
+        job_id = row.analysis_job_id
+    used = json.loads(path.read_text()).get("scenes_used") or {}
+
+    def dates(product: str) -> list[str]:
+        return sorted({s["date"] for s in used.get(product, [])})
+
+    # Same preference as the pipeline: Landsat for heat, MODIS daytime only without it.
+    return {"heat": dates("LST") or dates("LST_DAY"), "vegetation": dates("SURFACE_REFLECTANCE")}
+
+
 def city_statistics(db: Session, city_id: int) -> dict[str, Any]:
     city = db.execute(_CITY_SQL, {"c": city_id}).one_or_none()
     if city is None:
@@ -168,6 +205,8 @@ def city_statistics(db: Session, city_id: int) -> dict[str, Any]:
             "analysis_date": vr["analysis_date"].isoformat(), "analysis_job_id": vr["analysis_job_id"],
             "units": vr["units"], "scored_units": vr["scored_units"],
             "mean_uhvi": _r(vr["mean_uhvi"]), "class_counts": classes, "is_sample": vr["is_sample"],
+            "input_dates": None if vr["is_sample"] else _uhvi_input_dates(
+                db, city_id, city.city_code, vr["analysis_job_id"], vr["analysis_date"]),
         }
         notes.append("UHVI weights are an initial, unvalidated model; see model_version and weights.")
     else:

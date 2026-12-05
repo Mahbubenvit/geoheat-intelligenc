@@ -15,9 +15,11 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** Accessible combobox (WAI-ARIA 1.2 pattern): type, arrow keys, Enter, Escape. */
-export default function CitySearch({ onSelect, placeholder, shortcut = true }: {
+export default function CitySearch({ onSelect, placeholder, shortcut = true, clearOnSelect = false }: {
   onSelect: (city: CitySearchHit) => void;
   placeholder?: string;
+  /** Empty the box after a pick (for "add another" inputs). */
+  clearOnSelect?: boolean;
   /** Focus with the "/" key (only the main search should). */
   shortcut?: boolean;
 }) {
@@ -47,7 +49,7 @@ export default function CitySearch({ onSelect, placeholder, shortcut = true }: {
 
   const choose = (hit: CitySearchHit) => {
     onSelect(hit);
-    setText(`${hit.name}, ${hit.country_name}`);
+    setText(clearOnSelect ? "" : `${hit.name}, ${hit.country_name}`);
     setOpen(false);
     inputRef.current?.blur();
   };

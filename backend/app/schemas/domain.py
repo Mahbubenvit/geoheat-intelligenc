@@ -45,6 +45,12 @@ class CitySearchHit(CityOut):
     score: float = Field(description="Trigram similarity 0–1")
 
 
+class AnalysedCity(CityOut):
+    latest_result: date | None = Field(description="Latest satellite observation or UHVI run")
+    has_uhvi: bool
+    is_sample: bool = Field(description="True if every stored result for this city is synthetic sample data")
+
+
 class CityDetail(CityOut):
     boundary: dict[str, Any] | None = Field(description="GeoJSON MultiPolygon, or null if not yet retrieved")
     data_availability: dict[str, Any]
@@ -177,6 +183,11 @@ class PopulationSummary(BaseModel):
     is_sample: bool
 
 
+class UhviInputDates(BaseModel):
+    heat: list[date] = Field(description="Satellite dates behind the heat component")
+    vegetation: list[date] = Field(description="Satellite dates behind the vegetation component")
+
+
 class VulnerabilitySummary(BaseModel):
     model_version: str
     weights: dict[str, float]
@@ -187,6 +198,38 @@ class VulnerabilitySummary(BaseModel):
     mean_uhvi: float | None
     class_counts: dict[str, int] = Field(description="Units per class; 'No data' for unscored units")
     is_sample: bool
+    input_dates: UhviInputDates | None = Field(None, description="Null if the run did not record them")
+
+
+class LstModelScore(BaseModel):
+    name: str
+    r2: float
+    rmse_c: float
+    mae_c: float
+
+
+class LstModelImportance(BaseModel):
+    feature: str
+    label: str
+    r2_drop: float = Field(description="Loss in held-out R² when this input is shuffled")
+
+
+class LstModelReport(BaseModel):
+    run_date: datetime
+    trained_at: datetime
+    outdated: bool = Field(description="True if the city was re-analysed after training")
+    cells_used: int
+    cells_total: int
+    block_km: float
+    folds: int
+    cell_m: float
+    lst_mean_c: float
+    lst_sd_c: float
+    chosen_model: str
+    models: list[LstModelScore]
+    importance: list[LstModelImportance]
+    cells: list[tuple[int, int, float, float]] = Field(
+        description="[column west→east, row south→north, observed °C, predicted °C]")
 
 
 class GreenSpaceSummary(BaseModel):

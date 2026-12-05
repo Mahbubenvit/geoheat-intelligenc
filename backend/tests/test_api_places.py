@@ -95,9 +95,23 @@ def test_compare(client, dresden_id, berlin_id):
     assert any("No land surface temperature" in n for n in berl["notes"])
 
 
-@pytest.mark.parametrize("ids", ["1", "1,2,3,4,5,6", "a,b"])
+@pytest.mark.parametrize("ids", ["1", "1,2,3,4,5,6,7,8,9,10,11", "a,b"])
 def test_compare_validation(client, ids):
     assert client.get("/api/cities/compare", params={"ids": ids}).status_code == 422
+
+
+def test_compare_up_to_ten_cities(client):
+    ids = [c["id"] for c in client.get("/api/cities", params={"limit": 10}).json()["items"]]
+    r = client.get("/api/cities/compare", params={"ids": ",".join(map(str, ids))})
+    assert r.status_code == 200 and len(r.json()["cities"]) == 10
+
+
+def test_analysed_cities_lists_only_cities_with_results(client, dresden_id, berlin_id):
+    rows = client.get("/api/cities/analysed").json()
+    by_id = {c["id"]: c for c in rows}
+    assert dresden_id in by_id and berlin_id not in by_id
+    dres = by_id[dresden_id]
+    assert dres["has_uhvi"] is True and dres["is_sample"] is True and dres["latest_result"]
 
 
 def test_security_headers(client):
@@ -141,7 +155,7 @@ def test_openapi_documents_all_required_endpoints(client):
         "/api/countries", "/api/cities", "/api/cities/{city_id}", "/api/cities/search",
         "/api/cities/{city_id}/heat", "/api/cities/{city_id}/vegetation", "/api/cities/{city_id}/population",
         "/api/cities/{city_id}/vulnerability", "/api/cities/{city_id}/green-spaces",
-        "/api/cities/{city_id}/statistics", "/api/cities/compare", "/api/analysis/run",
+        "/api/cities/{city_id}/statistics", "/api/cities/compare", "/api/cities/analysed", "/api/analysis/run",
         "/api/analysis/jobs/{job_id}", "/api/reports/generate", "/api/projects", "/api/datasets",
     ]
     assert not [p for p in required if p not in paths]

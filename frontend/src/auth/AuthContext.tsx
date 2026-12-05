@@ -20,6 +20,8 @@ interface AuthState {
   user: UserOut | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  /** Create a viewer account, then log in with it. */
+  register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -61,9 +63,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(res.access_token);
   }, []);
 
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    await api.post<UserOut>("/api/auth/register", { name, email, password });
+    await login(email, password);
+  }, [login]);
+
   const value = useMemo<AuthState>(
-    () => ({ user: me.data ?? null, isLoading: token !== null && me.isLoading, login, logout }),
-    [me.data, me.isLoading, token, login, logout],
+    () => ({ user: me.data ?? null, isLoading: token !== null && me.isLoading, login, register, logout }),
+    [me.data, me.isLoading, token, login, register, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
