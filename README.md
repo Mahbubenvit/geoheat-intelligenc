@@ -1,10 +1,15 @@
 # GeoHeat Intelligence
 
-**Live demo: https://frontend-five-delta-44.vercel.app** (Dresden and Dhaka; free hosting, the first load can take up to a minute while the API wakes up. Setup: [docs/free-demo-deployment.md](docs/free-demo-deployment.md))
+A modern, responsive web platform for analysing urban heat, vegetation, population exposure and heat vulnerability
+in cities worldwide, by Mahbubul Alam. It combines satellite remote sensing (Landsat, MODIS, Sentinel-2) with open
+data in a 250 m vulnerability index, a random-forest "GeoAI" temperature model, year-round date browsing, city
+comparison and reports. Built with FastAPI, PostGIS, Python GIS tooling, React, TypeScript and MapLibre, using free
+and open-source software and open data only.
 
-A global platform for analysing urban heat, vegetation, population exposure and heat vulnerability.
-It is built with FastAPI, PostGIS, Python GIS tooling, React and MapLibre. Everything runs locally with
-free, open-source software. No paid APIs or cloud services are required.
+Live demo: https://frontend-five-delta-44.vercel.app (Dresden and Dhaka; free hosting, so the first load can take up
+to a minute while the API wakes up. Setup: [docs/free-demo-deployment.md](docs/free-demo-deployment.md))
+
+GitHub: https://github.com/Mahbubenvit
 
 > **Status:** All ten stages are complete: project structure, the PostgreSQL/PostGIS database, the FastAPI backend,
 > the interactive map frontend, real open-data integration, the GIS analysis pipeline, the refined
