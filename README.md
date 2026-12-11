@@ -1,8 +1,10 @@
-# GeoHeat Intelligence (https://frontend-five-delta-44.vercel.app)
+# GeoHeat Intelligence
 
 A global platform for analysing urban heat, vegetation, population exposure and heat vulnerability.
 It is built with FastAPI, PostGIS, Python GIS tooling, React and MapLibre. Everything runs locally with
 free, open-source software. No paid APIs or cloud services are required.
+
+live link: https://geoheat-intelligence.vercel.app
 
 > **Status:** All ten stages are complete: project structure, the PostgreSQL/PostGIS database, the FastAPI backend,
 > the interactive map frontend, real open-data integration, the GIS analysis pipeline, the refined
