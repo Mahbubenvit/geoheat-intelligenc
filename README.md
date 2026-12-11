@@ -1,5 +1,7 @@
 # GeoHeat Intelligence
 
+**Live demo: https://frontend-five-delta-44.vercel.app** (Dresden and Dhaka; free hosting, the first load can take up to a minute while the API wakes up. Setup: [docs/free-demo-deployment.md](docs/free-demo-deployment.md))
+
 A global platform for analysing urban heat, vegetation, population exposure and heat vulnerability.
 It is built with FastAPI, PostGIS, Python GIS tooling, React and MapLibre. Everything runs locally with
 free, open-source software. No paid APIs or cloud services are required.
