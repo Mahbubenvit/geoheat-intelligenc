@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Layers, LogIn, LogOut, Map as MapIcon, Menu, UserCircle2 } from "lucide-react";
+import { BarChart3, ChevronDown, ChevronUp, LogIn, LogOut, Map as MapIcon, Menu, UserCircle2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
 import { api } from "./api/client";
@@ -58,7 +58,7 @@ export default function App() {
   const [showSatellite, setShowSatellite] = useState(true);
   const [bbox, setBbox] = useState<BBox | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [sheetTall, setSheetTall] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [noticeFor, setNoticeFor] = useState<ModuleId | null>(module.plannedStage ? module.id : null);
 
@@ -139,7 +139,7 @@ export default function App() {
         )}
 
         {cityId !== null && (
-          <div className="z-10 shrink-0 border-b border-slate-200 bg-slate-50 p-2">
+          <div className={`z-10 shrink-0 border-b border-slate-200 bg-slate-50 p-2 ${page ? "max-sm:hidden" : ""}`}>
             {day && (
               <p role="status" className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-700">
                 <span>Showing temperature and vegetation for <b>{fmtDate(day.date)}</b>. Maps and the index stay on the latest analysis.</span>
@@ -170,23 +170,11 @@ export default function App() {
             />
           </Suspense>
 
-          <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col items-start gap-2">
-            <button onClick={() => setLayersOpen((o) => !o)} aria-expanded={layersOpen}
-              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm md:hidden">
-              <Layers className="h-4 w-4" /> Layers
-            </button>
-            <div className={`pointer-events-auto ${layersOpen ? "block" : "hidden"} md:block`}>
-              <LayerControl active={activeLayer} onChange={setActiveLayer} showGreenSpaces={showGreen}
-                onToggleGreen={setShowGreen} showCities={showCities} onToggleCities={setShowCities} hasCity={cityId !== null}
-                showSatellite={showSatellite} onToggleSatellite={setShowSatellite}
-                uhviMeta={vulnerability.data?.metadata as UhviRunMeta | undefined} />
+          {noticeModule && (
+            <div className="absolute left-2 top-2 z-10">
+              <ModuleNotice module={noticeModule} onClose={() => setNoticeFor(null)} />
             </div>
-            {noticeModule && (
-              <div className="pointer-events-auto">
-                <ModuleNotice module={noticeModule} onClose={() => setNoticeFor(null)} />
-              </div>
-            )}
-          </div>
+          )}
 
           {page && (
             <div className="absolute inset-0 z-20">
@@ -229,12 +217,23 @@ export default function App() {
 
           {/* Mobile / tablet: city details as a bottom sheet */}
           {cityId !== null && !isDesktop && !page && (
-            <div className="absolute inset-x-0 bottom-0 z-20 h-[55%] overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl">
-              <CityPanel city={city.data} stats={stats.data} loading={city.isLoading} error={city.error}
-                onClose={() => selectCity(null)} onRequestLogin={() => setLoginOpen(true)} />
+            <div className={`absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl transition-[height] ${sheetTall ? "h-[85%]" : "h-[34%]"}`}>
+              <button type="button" onClick={() => setSheetTall((t) => !t)} aria-expanded={sheetTall}
+                aria-label={sheetTall ? "Show less" : "Show more"}
+                className="flex shrink-0 items-center justify-center gap-1 py-1 text-[11px] text-slate-500 hover:bg-slate-50">
+                {sheetTall ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronUp className="h-4 w-4" aria-hidden />}
+                {sheetTall ? "Less" : "More details"}
+              </button>
+              <div className="min-h-0 flex-1"><CityPanel city={city.data} stats={stats.data} loading={city.isLoading} error={city.error}
+                onClose={() => selectCity(null)} onRequestLogin={() => setLoginOpen(true)} /></div>
             </div>
           )}
         </div>
+
+        <LayerControl active={activeLayer} onChange={setActiveLayer} showGreenSpaces={showGreen}
+          onToggleGreen={setShowGreen} showCities={showCities} onToggleCities={setShowCities} hasCity={cityId !== null}
+          showSatellite={showSatellite} onToggleSatellite={setShowSatellite}
+          uhviMeta={vulnerability.data?.metadata as UhviRunMeta | undefined} />
       </main>
 
       {isDesktop && (

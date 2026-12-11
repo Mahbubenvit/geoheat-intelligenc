@@ -39,7 +39,7 @@ The free service sleeps after 15 minutes without visits; the first request after
 
 ## 3. Web app (Vercel)
 
-1. In `frontend/vercel.json` replace `YOUR-SERVICE.onrender.com` with your Render address (`geoheat-api.onrender.com`).
+1. In `frontend/vercel.json` replace `geoheat-api.onrender.com` with your Render address (`geoheat-api.onrender.com`).
 2. Deploy:
 
    ```bash

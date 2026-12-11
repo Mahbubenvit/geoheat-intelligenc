@@ -51,14 +51,14 @@ function buildCards(s: CityStatistics | undefined, picked: SelectedDay | null): 
 export default function StatCards({ stats, loading, day = null }: { stats: CityStatistics | undefined; loading: boolean; day?: SelectedDay | null }) {
   return (
     <div
-      className="grid auto-cols-[minmax(10.5rem,1fr)] grid-flow-col gap-2 overflow-x-auto sm:grid-flow-row sm:grid-cols-3 xl:grid-cols-5"
+      className="grid auto-cols-[minmax(9.5rem,1fr)] grid-flow-col gap-2 overflow-x-auto xl:grid-flow-row xl:grid-cols-5"
       aria-busy={loading}
     >
       {buildCards(stats, day).map((c) => (
         <div
           key={c.label}
           data-testid="stat-card"
-          className="relative overflow-hidden rounded-xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur"
+          className="relative overflow-hidden rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur sm:py-2.5"
         >
           {c.accent && <span className="absolute inset-y-0 left-0 w-1" style={{ background: c.accent }} aria-hidden />}
           <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-500">
@@ -68,7 +68,7 @@ export default function StatCards({ stats, loading, day = null }: { stats: CityS
           <div className={`mt-0.5 text-xl font-semibold tabular-nums ${c.empty ? "text-slate-300" : "text-slate-900"}`}>
             {loading ? <span className="inline-block h-6 w-20 animate-pulse rounded bg-slate-100" /> : c.value}
           </div>
-          <div className="truncate text-xs text-slate-500" title={c.sub}>{c.sub}</div>
+          <div className="hidden truncate text-xs text-slate-500 sm:block" title={c.sub}>{c.sub}</div>
         </div>
       ))}
     </div>

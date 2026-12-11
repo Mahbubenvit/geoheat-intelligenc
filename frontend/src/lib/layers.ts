@@ -1,13 +1,16 @@
 import {
   BarChart3,
   BrainCircuit,
+  EyeOff,
   FileText,
   Flame,
   Globe2,
   Leaf,
   type LucideIcon,
+  PieChart,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Sprout,
   Users,
 } from "lucide-react";
@@ -17,17 +20,20 @@ export type MapLayerId = "uhvi" | "driver" | "stability" | "heat" | "vegetation"
 export interface LayerInfo {
   id: MapLayerId;
   label: string;
+  /** Short name for the layer bar. */
+  short: string;
+  icon: LucideIcon;
   description: string;
 }
 
 export const LAYERS: LayerInfo[] = [
-  { id: "uhvi", label: "Heat vulnerability (UHVI)", description: "Composite index, 5 classes" },
-  { id: "driver", label: "Main driver", description: "Component contributing most to each cell's UHVI" },
-  { id: "stability", label: "Class robustness", description: "How often a cell keeps its class when weights vary" },
-  { id: "heat", label: "Heat exposure (H)", description: "UHVI heat component, 0–100" },
-  { id: "vegetation", label: "Lack of vegetation (G)", description: "UHVI vegetation component, 0–100" },
-  { id: "population", label: "Population density", description: "People per km² (gridded)" },
-  { id: "none", label: "None", description: "Base map and cities only" },
+  { id: "uhvi", short: "Vulnerability", icon: ShieldAlert, label: "Heat vulnerability (UHVI)", description: "Composite index, 5 classes" },
+  { id: "driver", short: "Main driver", icon: PieChart, label: "Main driver", description: "Component contributing most to each cell's UHVI" },
+  { id: "stability", short: "Robustness", icon: ShieldCheck, label: "Class robustness", description: "How often a cell keeps its class when weights vary" },
+  { id: "heat", short: "Heat", icon: Flame, label: "Heat exposure (H)", description: "UHVI heat component, 0–100" },
+  { id: "vegetation", short: "Vegetation", icon: Leaf, label: "Lack of vegetation (G)", description: "UHVI vegetation component, 0–100" },
+  { id: "population", short: "Population", icon: Users, label: "Population density", description: "People per km² (gridded)" },
+  { id: "none", short: "None", icon: EyeOff, label: "None", description: "Base map and cities only" },
 ];
 
 /** Modules whose workspace is a chart dashboard for the selected city (Map | Dashboard switch). */
