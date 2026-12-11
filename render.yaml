@@ -1,0 +1,17 @@
+# Render Blueprint: the API as a free Docker web service. Database: Neon (see docs/free-demo-deployment.md).
+services:
+  - type: web
+    name: geoheat-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/demo/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEOHEAT_DATABASE_URL
+        sync: false          # paste the Neon connection string in the dashboard
+      - key: GEOHEAT_SECRET_KEY
+        generateValue: true
+      - key: GEOHEAT_ALLOW_REGISTRATION
+        value: "true"
