@@ -54,15 +54,19 @@ TAGS = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    worker = None
+    threads = []
     if settings.worker_in_process and settings.environment != "test":
+        from app.worker.history_updater import HistoryUpdater
         from app.worker.runner import WorkerThread
 
-        worker = WorkerThread(settings.worker_poll_seconds)
-        worker.start()
+        threads.append(WorkerThread(settings.worker_poll_seconds))
+        if settings.history_auto_update:
+            threads.append(HistoryUpdater())
+        for t in threads:
+            t.start()
     yield
-    if worker:
-        worker.stop()
+    for t in threads:
+        t.stop()
 
 
 app = FastAPI(

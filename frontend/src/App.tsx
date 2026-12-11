@@ -55,6 +55,7 @@ export default function App() {
   const [activeLayer, setActiveLayer] = useState<MapLayerId>(module.layer ?? "uhvi");
   const [showGreen, setShowGreen] = useState(false);
   const [showCities, setShowCities] = useState(true);
+  const [showSatellite, setShowSatellite] = useState(true);
   const [bbox, setBbox] = useState<BBox | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
@@ -161,6 +162,7 @@ export default function App() {
               activeLayer={activeLayer}
               showGreenSpaces={showGreen}
               showCities={showCities}
+              showSatellite={showSatellite}
               onBoundsChange={setBbox}
               onSelectCity={selectCity}
               focus={focus}
@@ -176,6 +178,7 @@ export default function App() {
             <div className={`pointer-events-auto ${layersOpen ? "block" : "hidden"} md:block`}>
               <LayerControl active={activeLayer} onChange={setActiveLayer} showGreenSpaces={showGreen}
                 onToggleGreen={setShowGreen} showCities={showCities} onToggleCities={setShowCities} hasCity={cityId !== null}
+                showSatellite={showSatellite} onToggleSatellite={setShowSatellite}
                 uhviMeta={vulnerability.data?.metadata as UhviRunMeta | undefined} />
             </div>
             {noticeModule && (

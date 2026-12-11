@@ -7,9 +7,11 @@ clipped into a temporary folder, measured and deleted.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import tempfile
 from collections.abc import Callable
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -48,6 +50,19 @@ def _save(city_code: str, records: list[dict[str, Any]]) -> None:
     tmp.replace(path)      # never leaves a half-written file behind
 
 
+@contextmanager
+def _only_writer(city_code: str):
+    """The daily check and a manual run must not overwrite each other's passes."""
+    path = history_path(city_code).with_name("lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ingest.IngestError(f"The history of {city_code} is already being updated; try again later") from exc
+        yield
+
+
 def _months(start: date, end: date):
     """Search month by month, so a long period is never cut off by the search limit."""
     while start <= end:
@@ -81,6 +96,13 @@ def backfill(db: Session, city_id: int, sources: ingest.Sources, *, start: date,
     """Measure every pass in the period that is not recorded yet. Safe to stop and re-run:
     each pass is saved as soon as it is done, and failed ones are tried again."""
     city = ingest._city(db, city_id)
+    with _only_writer(city["city_code"]):
+        return _backfill(db, city, sources, start=start, end=end, datasets=datasets, max_cloud=max_cloud,
+                         limit=limit, progress=progress)
+
+
+def _backfill(db: Session, city, sources: ingest.Sources, *, start: date, end: date, datasets: tuple[str, ...],
+              max_cloud: float, limit: int | None, progress: Callable[[str], None]) -> dict[str, int]:
     boundary = ingest._boundary(city)
     db.rollback()          # only read; don't hold a transaction open during downloads
     grid = AnalysisGrid.from_boundary(boundary, 250.0)

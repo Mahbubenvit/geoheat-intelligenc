@@ -28,6 +28,11 @@ setWorkerUrl(workerUrl);
 const BASEMAP_STYLE = import.meta.env.VITE_BASEMAP_STYLE || "https://tiles.openfreemap.org/styles/positron";
 const STYLE_TIMEOUT_MS = 8000;
 
+/** Free, key-less cloud-free Sentinel-2 mosaic of one year (10 m), non-commercial licence. */
+const SATELLITE_TILES = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg";
+const SATELLITE_CREDIT = '<a href="https://s2maps.eu" target="_blank" rel="noreferrer">Sentinel-2 cloudless 2024</a> by EOX '
+  + "(contains modified Copernicus Sentinel data 2024), CC BY-NC-SA 4.0";
+
 /** Offline fallback: plain background + graticule, so analysis layers stay usable
  *  when the tile server is unreachable (no internet, corporate proxy, …). */
 function graticule(): GeoJSON.FeatureCollection {
@@ -102,6 +107,7 @@ interface Props {
   activeLayer: MapLayerId;
   showGreenSpaces: boolean;
   showCities: boolean;
+  showSatellite?: boolean;
   onBoundsChange: (bbox: BBox) => void;
   onSelectCity: (id: number) => void;
   /** Fly to and mark a location (e.g. a hotspot cell from the dashboard); `key` re-triggers. */
@@ -231,7 +237,7 @@ export default function MapView(props: Props) {
   }, []);
 
   // --- push data into sources (after every style load too) -----------------------
-  const { boundary, cities, vulnerability, population, greenSpaces, zones, activeLayer, showCities, showGreenSpaces, selectedCity } = props;
+  const { boundary, cities, vulnerability, population, greenSpaces, zones, activeLayer, showCities, showGreenSpaces, showSatellite = false, selectedCity } = props;
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleVersion === 0) return;
@@ -258,7 +264,11 @@ export default function MapView(props: Props) {
     for (const id of ["green-fill", "green-line"])
       map.setLayoutProperty(id, "visibility", showGreenSpaces ? "visible" : "none");
     map.setLayoutProperty("cities", "visibility", showCities ? "visible" : "none");
-  }, [vulnerability, population, greenSpaces, zones, activeLayer, showGreenSpaces, showCities, styleVersion]);
+    // Over imagery the analysis colours are more see-through, so streets and trees show.
+    map.setLayoutProperty("satellite", "visibility", showSatellite ? "visible" : "none");
+    map.setPaintProperty("analysis-fill", "fill-opacity", showSatellite ? 0.5 : 0.72);
+    map.setPaintProperty("analysis-line", "line-opacity", showSatellite ? 0.25 : 0.8);
+  }, [vulnerability, population, greenSpaces, zones, activeLayer, showGreenSpaces, showCities, showSatellite, styleVersion]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -314,6 +324,11 @@ function addDataLayers(map: MapLibreMap) {
   map.addSource("cities", { type: "geojson", data: EMPTY, promoteId: "id" });
   map.addSource("boundary", { type: "geojson", data: EMPTY });
   map.addSource("zones", { type: "geojson", data: EMPTY });
+  map.addSource("satellite", { type: "raster", tiles: [SATELLITE_TILES], tileSize: 256, maxzoom: 14,
+    attribution: SATELLITE_CREDIT });
+  // Above the base map's ground and roads, below its place names.
+  const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  map.addLayer({ id: "satellite", type: "raster", source: "satellite", layout: { visibility: "none" } }, firstLabel);
   map.addLayer({ id: "analysis-fill", type: "fill", source: "analysis",
     paint: { "fill-color": uhviColor, "fill-opacity": 0.72 } });
   map.addLayer({ id: "analysis-line", type: "line", source: "analysis",

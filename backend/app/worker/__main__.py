@@ -5,6 +5,7 @@ import signal
 
 from app.core.config import get_settings
 from app.core.middleware import configure_logging
+from app.worker.history_updater import HistoryUpdater
 from app.worker.runner import WorkerThread, drain, fail_stale_jobs
 
 
@@ -22,6 +23,8 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: worker.stop())
     signal.signal(signal.SIGINT, lambda *_: worker.stop())
     worker.start()
+    if s.history_auto_update:
+        HistoryUpdater().start()   # daemon: ends with the worker
     worker.join()
 
 

@@ -14,6 +14,8 @@ interface Props {
   onToggleGreen: (v: boolean) => void;
   showCities: boolean;
   onToggleCities: (v: boolean) => void;
+  showSatellite: boolean;
+  onToggleSatellite: (v: boolean) => void;
   hasCity: boolean;
   /** Metadata of the displayed UHVI run (method, breaks, weights). */
   uhviMeta?: UhviRunMeta;
@@ -94,6 +96,10 @@ export default function LayerControl(p: Props) {
         ))}
       </fieldset>
       <div className="my-2 border-t border-slate-100" />
+      <label className="flex items-center gap-2 px-1 text-slate-800">
+        <input type="checkbox" className="accent-sky-700" checked={p.showSatellite} onChange={(e) => p.onToggleSatellite(e.target.checked)} />
+        Satellite image <span className="text-[11px] text-slate-500">(2024)</span>
+      </label>
       <label className="flex items-center gap-2 px-1 text-slate-800">
         <input type="checkbox" className="accent-green-600" checked={p.showGreenSpaces} onChange={(e) => p.onToggleGreen(e.target.checked)} />
         Green spaces

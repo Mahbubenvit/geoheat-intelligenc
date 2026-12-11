@@ -44,7 +44,7 @@ backend/
   alembic/           migrations (source of truth for the schema)
   db/                PostGIS init scripts, generated schema.sql
   scripts/           seed, fetch_reference, sample data, create_user, ingest, analyze, smoke_test.sh, dump_schema.sh
-  tests/             pytest suite (254 tests, real PostGIS, 94 % coverage)
+  tests/             pytest suite (256 tests, real PostGIS, 94 % coverage)
   Dockerfile         dev and prod images (prod: non-root, app code only)
 frontend/
   src/api/           typed API client (types generated from the backend's OpenAPI) + React Query hooks
@@ -154,7 +154,7 @@ For a separate worker, set it to `false` and run `python -m app.worker` in a sec
 
 | What | Command (from `backend/`) |
 |---|---|
-| Everything (254 tests) | `pytest` |
+| Everything (256 tests) | `pytest` |
 | With coverage (fails under 90 %) | `pytest --cov` |
 | Lint | `ruff check .` |
 | GIS analysis pipeline (synthetic city with known answers) | `pytest tests/test_analysis.py` |
@@ -331,6 +331,9 @@ Measures every Landsat (temperature) and Sentinel-2 (NDVI) pass with at most 60 
 where at least half of the city is usable, stores only the numbers and deletes the images. The dates appear
 under **Browse by date**; maps, the vulnerability index, headline cards and the AI model are not affected.
 Safe to stop and re-run, and re-running later adds new passes.
+
+Once a city has history, the running backend (or the standalone worker) checks once a day for new passes and
+catches up after a break. Set `GEOHEAT_HISTORY_AUTO_UPDATE=false` to turn this off.
 
 ### Choosing satellite dates
 

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
+import pytest
 from sqlalchemy import text
 
 from app.services import history, ingest
+from app.worker import history_updater
 from tests.shared_fixtures import dresden_city_id as _dresden
 
 
@@ -44,3 +46,28 @@ def test_months_cover_the_period_exactly():
 def test_history_is_empty_before_backfill(client):
     cid = client.get("/api/cities/search", params={"q": "tokyo"}).json()[0]["id"]
     assert client.get(f"/api/cities/{cid}/history").json() == []
+
+
+def test_daily_update_adds_new_passes_once_a_day(db, sources, monkeypatch):
+    monkeypatch.setattr(history, "MIN_VALID", 0.3)
+    cid = _dresden(db)
+    ingest.ingest_boundary(db, cid, sources)
+    history.history_path("DEU-DRESDEN").unlink(missing_ok=True)
+    history_updater._state_path("DEU-DRESDEN").unlink(missing_ok=True)
+    assert history_updater.update_all(lambda: sources, datetime(2025, 7, 31, tzinfo=UTC)) == {}   # no history yet
+
+    history.backfill(db, cid, sources, start=date(2025, 7, 1), end=date(2025, 7, 31), limit=1)
+    now = datetime(2025, 7, 31, 12, tzinfo=UTC)
+    # The fake catalogue ignores the period, so one month is searched to keep the counts exact.
+    monkeypatch.setattr(history, "_months", lambda start, end: [(start, end)])
+    assert history_updater.update_all(lambda: sources, now)["DEU-DRESDEN"]["added"] == 2
+    assert history_updater.update_all(lambda: sources, now + timedelta(hours=2)) == {}           # not due
+    later = history_updater.update_all(lambda: sources, now + timedelta(days=1))["DEU-DRESDEN"]
+    assert later["added"] == 0 and later["already_done"] == 3
+
+
+def test_two_updates_cannot_write_at_once(db, sources):
+    cid = _dresden(db)
+    ingest.ingest_boundary(db, cid, sources)
+    with history._only_writer("DEU-DRESDEN"), pytest.raises(ingest.IngestError, match="already being updated"):
+        history.backfill(db, cid, sources, start=date(2025, 7, 1), end=date(2025, 7, 31))
