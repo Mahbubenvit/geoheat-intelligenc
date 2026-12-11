@@ -32,3 +32,10 @@ def test_env_example_loads(tmp_path, monkeypatch):
     s = Settings(_env_file=env)
     assert s.allow_registration is True and s.rate_limit_per_minute == 120
     assert s.cors_origins == ["http://localhost:5173"]
+
+
+@pytest.mark.parametrize("scheme", ["postgresql://", "postgres://", "postgresql+psycopg://"])
+def test_database_url_uses_psycopg_driver(monkeypatch, scheme):
+    """Hosted databases (Neon, Supabase) give plain postgresql:// URLs."""
+    monkeypatch.setenv("GEOHEAT_DATABASE_URL", f"{scheme}u:p@db.example/app?sslmode=require")
+    assert Settings().database_url == "postgresql+psycopg://u:p@db.example/app?sslmode=require"

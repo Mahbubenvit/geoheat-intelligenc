@@ -42,6 +42,7 @@ class Settings(BaseSettings):
 
     # Background jobs
     worker_in_process: bool = True
+    history_auto_update: bool = True    # daily check for new satellite passes
     worker_poll_seconds: float = Field(2.0, gt=0)
     job_stale_after_minutes: int = Field(60, ge=1)
 
@@ -60,6 +61,15 @@ class Settings(BaseSettings):
     worldpop_api_url: str = "https://www.worldpop.org/rest/data/pop"
     http_timeout_seconds: float = Field(120.0, gt=0)
     http_cache_dir: Path = BACKEND_DIR / "data" / "cache" / "http"
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Hosted databases (Neon, Supabase) hand out ``postgresql://`` URLs; use the psycopg 3 driver."""
+        for prefix in ("postgresql://", "postgres://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @field_validator("cors_origins", mode="before")
     @classmethod

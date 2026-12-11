@@ -1,8 +1,15 @@
 # GeoHeat Intelligence
 
-A global platform for analysing urban heat, vegetation, population exposure and heat vulnerability.
-It is built with FastAPI, PostGIS, Python GIS tooling, React and MapLibre. Everything runs locally with
-free, open-source software. No paid APIs or cloud services are required.
+A modern, responsive web platform for analysing urban heat, vegetation, population exposure and heat vulnerability
+in cities worldwide, by Mahbubul Alam. It combines satellite remote sensing (Landsat, MODIS, Sentinel-2) with open
+data in a 250 m vulnerability index, a random-forest "GeoAI" temperature model, year-round date browsing, city
+comparison and reports. Built with FastAPI, PostGIS, Python GIS tooling, React, TypeScript and MapLibre, using free
+and open-source software and open data only.
+
+Live demo: https://frontend-five-delta-44.vercel.app (Dresden and Dhaka; free hosting, so the first load can take up
+to a minute while the API wakes up. Setup: [docs/free-demo-deployment.md](docs/free-demo-deployment.md))
+
+GitHub: https://github.com/Mahbubenvit
 
 > **Status:** All ten stages are complete: project structure, the PostgreSQL/PostGIS database, the FastAPI backend,
 > the interactive map frontend, real open-data integration, the GIS analysis pipeline, the refined
@@ -44,7 +51,7 @@ backend/
   alembic/           migrations (source of truth for the schema)
   db/                PostGIS init scripts, generated schema.sql
   scripts/           seed, fetch_reference, sample data, create_user, ingest, analyze, smoke_test.sh, dump_schema.sh
-  tests/             pytest suite (247 tests, real PostGIS, 94 % coverage)
+  tests/             pytest suite (256 tests, real PostGIS, 94 % coverage)
   Dockerfile         dev and prod images (prod: non-root, app code only)
 frontend/
   src/api/           typed API client (types generated from the backend's OpenAPI) + React Query hooks
@@ -154,7 +161,7 @@ For a separate worker, set it to `false` and run `python -m app.worker` in a sec
 
 | What | Command (from `backend/`) |
 |---|---|
-| Everything (247 tests) | `pytest` |
+| Everything (256 tests) | `pytest` |
 | With coverage (fails under 90 %) | `pytest --cov` |
 | Lint | `ruff check .` |
 | GIS analysis pipeline (synthetic city with known answers) | `pytest tests/test_analysis.py` |
@@ -171,7 +178,7 @@ For a separate worker, set it to `false` and run `python -m app.worker` in a sec
 | Background jobs, including concurrent workers | `pytest tests/test_api_analysis.py` |
 | Reports (PDF/JSON) | `pytest tests/test_api_reports.py` |
 | UHVI maths (no DB needed) | `pytest tests/test_uhvi.py` |
-| Frontend unit/component tests (66) | `cd frontend && npm test` |
+| Frontend unit/component tests (75) | `cd frontend && npm test` |
 | Frontend coverage (fails under 60 % lines) / lint | `npm run test:coverage` / `npm run lint` |
 | Frontend type check / production build | `npm run typecheck` / `npm run build` |
 | Live end-to-end check against a running server | `BASE=http://localhost:8000/api ADMIN_EMAIL=… ADMIN_PASSWORD=… scripts/smoke_test.sh` |
@@ -296,8 +303,10 @@ right. Each module shows its own charts, and every chart states its takeaway in 
 
 Two modules are now built:
 
-* **City Comparison:** charts 2–5 cities side by side, with each value's date. It deliberately leaves out
-  the UHVI, which isn't comparable between cities.
+* **City Comparison:** charts 2–10 cities side by side, with each value's date. It deliberately leaves out
+  the UHVI, which isn't comparable between cities. *Cities with results* lists every city that has been
+  processed, so you can add it with one click. A city without results shows "No data" and a note on how to
+  process it.
 * **Index Settings:** for analysts. It has weight presets and sliders, the class-break method,
   *Recompute UHVI*, and *Test sensitivity*.
 
@@ -305,6 +314,33 @@ Dresden, August 2026, real data:
 
 * Each +0.1 NDVI goes with 1.7 °C cooler surfaces (r = −0.86).
 * Cells over 90 % built-up average 45.5 °C, against 39.3 °C in cells under 10 % built-up.
+
+### Accounts
+
+Visitors can **Log in → Create one** to make a viewer account (unless `GEOHEAT_ALLOW_REGISTRATION=false`,
+the production default). Analyst and admin roles are granted by an administrator.
+
+### Browsing processed dates
+
+Anyone, without an account, can open a city and pick a date under **Browse by date** to read that pass's
+surface temperature or NDVI, with the satellite and resolution. Only dates already processed are listed, and
+nothing is downloaded or recomputed. The vulnerability index doesn't follow this choice; the panel lists the
+satellite dates it was built from.
+
+### Year-round history
+
+```bash
+cd backend && source .venv/bin/activate
+python -m scripts.backfill --city DEU-DRESDEN        # last 12 months
+```
+
+Measures every Landsat (temperature) and Sentinel-2 (NDVI) pass with at most 60 % scene cloud, keeps passes
+where at least half of the city is usable, stores only the numbers and deletes the images. The dates appear
+under **Browse by date**; maps, the vulnerability index, headline cards and the AI model are not affected.
+Safe to stop and re-run, and re-running later adds new passes.
+
+Once a city has history, the running backend (or the standalone worker) checks once a day for new passes and
+catches up after a break. Set `GEOHEAT_HISTORY_AUTO_UPDATE=false` to turn this off.
 
 ### Choosing satellite dates
 
@@ -325,6 +361,21 @@ The same through the API:
 * `GET /api/cities/{id}/scenes?dataset=landsat&start=…&end=…` lists the passes.
 * A job `ingest_satellite` with `scene_ids` downloads chosen days.
 * A job `full` with `scene_ids` analyses only those.
+
+## AI temperature model
+
+A random forest estimates daytime land surface temperature on the 250 m grid from NDVI, built-up share and
+population (each cell and its neighbours). It is tested on whole 2 km blocks left out of training, and compared
+with linear regression and with guessing the average.
+
+```bash
+cd backend && source .venv/bin/activate
+pip install -r requirements-ml.txt
+python -m scripts.train_lst_model --city DEU-DRESDEN
+```
+
+Then open the city and choose **AI Temperature Model**. Re-train after re-analysing a city. It estimates, it
+doesn't forecast, and its input influences are associations, not causes.
 
 ## Reports, exports and the action planner (Stage 9)
 

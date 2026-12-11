@@ -22,6 +22,7 @@ backend/data/rasters/
 backend/data/reports/
 *.tif
 *.tiff
+!deploy/demo/data/**
 
 # Editors / OS
 .DS_Store

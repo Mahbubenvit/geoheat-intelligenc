@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { classRanges } from "../lib/format";
-import { Legend } from "./LayerControl";
+import LayerControl, { Legend } from "./LayerControl";
 
 describe("Legend", () => {
   it("shows equal-interval ranges by default", () => {
@@ -32,5 +32,25 @@ describe("Legend", () => {
 
   it("formats class ranges", () => {
     expect(classRanges([20, 40, 60, 80])).toEqual(["< 20.0", "20.0–40.0", "40.0–60.0", "60.0–80.0", "≥ 80.0"]);
+  });
+});
+
+describe("LayerControl bar", () => {
+  const props = {
+    active: "uhvi" as const, onChange: vi.fn(), showGreenSpaces: false, onToggleGreen: vi.fn(), showCities: true,
+    onToggleCities: vi.fn(), showSatellite: true, onToggleSatellite: vi.fn(), hasCity: true,
+  };
+
+  it("switches the analysis layer and marks the active one", () => {
+    render(<LayerControl {...props} />);
+    expect(screen.getByRole("radio", { name: /Vulnerability/ })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: /Heat/ }));
+    expect(props.onChange).toHaveBeenCalledWith("heat");
+  });
+
+  it("toggles overlays", () => {
+    render(<LayerControl {...props} />);
+    fireEvent.click(screen.getAllByRole("button", { name: /Green spaces/ })[0]!);
+    expect(props.onToggleGreen).toHaveBeenCalledWith(true);
   });
 });

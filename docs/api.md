@@ -52,7 +52,8 @@ Roles are checked against the database on every request, so a demotion takes eff
 | GET | `/api/cities?country=&continent=&min_population=&has_boundary=&bbox=&sort=` | paginated |
 | GET | `/api/cities/search?q=&country=&limit=` | typo-tolerant (trigram) |
 | GET | `/api/cities/{id}` | boundary (or `null`) and data availability |
-| GET | `/api/cities/compare?ids=1,2,3` | 2–5 cities |
+| GET | `/api/cities/compare?ids=1,2,3` | 2–10 cities |
+| GET | `/api/cities/analysed` | cities with processed results (latest date, UHVI yes/no, sample or real) |
 
 **City results**
 

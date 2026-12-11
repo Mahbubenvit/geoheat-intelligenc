@@ -183,6 +183,11 @@ def test_run_analysis_stores_everything(stored_city, tmp_path):
     s = city_statistics(db, cid)
     assert s["heat"]["day"]["is_sample"] is False and s["heat"]["day"]["spatial_resolution_m"] == 30
     assert s["population"]["source"] == "WorldPop" and s["vulnerability"]["is_sample"] is False
+    used = out["scenes_used"]
+    assert s["vulnerability"]["input_dates"] == {
+        "heat": sorted({o["date"] for o in used["LST"]}),
+        "vegetation": sorted({o["date"] for o in used["SURFACE_REFLECTANCE"]}),
+    }
 
 
 def test_run_analysis_without_data_explains(seeded_engine):
@@ -223,6 +228,19 @@ def test_full_job_via_api(client, make_user, stored_city):
     # The city map endpoint now serves the real run, not the sample one.
     v = client.get(f"/api/cities/{cid}/vulnerability", params={"limit": 1}).json()
     assert v["metadata"]["is_sample"] is False and v["metadata"]["model_version"] == "uhvi-0.3"
+
+    # A recomputed index keeps reporting the satellite dates its component scores came from.
+    def input_dates():
+        return client.get(f"/api/cities/{cid}/statistics").json()["vulnerability"]["input_dates"]
+
+    before = input_dates()
+    assert before["heat"] and before["vegetation"]
+    r = client.post("/api/analysis/run", headers=headers, json={
+        "city_id": cid, "job_type": "vulnerability", "parameters": {"weights": {"H": 0.25, "P": 0.25, "G": 0.25, "B": 0.25}}})
+    assert r.status_code == 202, r.text
+    assert process_one() == r.json()["id"]
+    assert client.get(f"/api/cities/{cid}/statistics").json()["vulnerability"]["analysis_job_id"] == r.json()["id"]
+    assert input_dates() == before
 
 
 def test_full_job_parameters_validated(client, make_user, dresden_id):

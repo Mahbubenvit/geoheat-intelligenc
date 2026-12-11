@@ -20,6 +20,8 @@ export function useHashParam(key: string): [string | null, (value: string | null
       const hash = params.toString();
       window.history.pushState(null, "", hash ? `#${hash}` : window.location.pathname + window.location.search);
       setValue(next);
+      // pushState fires no event: tell other components that read the URL.
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
     },
     [key],
   );

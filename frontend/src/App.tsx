@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Layers, LogIn, LogOut, Map as MapIcon, Menu, UserCircle2 } from "lucide-react";
+import { BarChart3, ChevronDown, ChevronUp, LogIn, LogOut, Map as MapIcon, Menu, UserCircle2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
 import { api } from "./api/client";
 import {
-  type BBox, useCitiesInView, useCity, useCityStatistics, useGreenSpaces, usePopulation, usePriorityZones,
-  useVulnerability,
+  type BBox, MAX_COMPARE, useCitiesInView, useCity, useCityStatistics, useGreenSpaces, usePopulation,
+  usePriorityZones, useVulnerability,
 } from "./api/hooks";
 import type { ApiFeatureCollection, CitySearchHit, UhviRunMeta } from "./api/types";
 import { useAuth } from "./auth/AuthContext";
+import AiModel from "./components/AiModel";
 import CityPanel from "./components/CityPanel";
 import CitySearch from "./components/CitySearch";
 import Comparison from "./components/Comparison";
@@ -23,6 +24,8 @@ import Sidebar from "./components/Sidebar";
 import StatCards from "./components/StatCards";
 import WelcomePanel from "./components/WelcomePanel";
 import { DASHBOARD_MODULES, MODULES, type MapLayerId, type ModuleId } from "./lib/layers";
+import { fmtDate } from "./lib/format";
+import { selectDay, usePasses } from "./lib/passes";
 import { useHashParam } from "./lib/useHashState";
 import { useMediaQuery } from "./lib/useMediaQuery";
 
@@ -44,6 +47,7 @@ export default function App() {
   const [cityParam, setCityParam] = useHashParam("city");
   const [viewParam, setViewParam] = useHashParam("view");
   const [compareParam, setCompareParam] = useHashParam("compare");
+  const [dateParam, setDateParam] = useHashParam("date");
   const [focus, setFocus] = useState<{ lon: number; lat: number; key: number } | null>(null);
   const module = MODULES.find((m) => m.id === moduleParam) ?? MODULES[0]!;
   const cityId = cityParam && /^\d+$/.test(cityParam) ? Number(cityParam) : null;
@@ -51,9 +55,10 @@ export default function App() {
   const [activeLayer, setActiveLayer] = useState<MapLayerId>(module.layer ?? "uhvi");
   const [showGreen, setShowGreen] = useState(false);
   const [showCities, setShowCities] = useState(true);
+  const [showSatellite, setShowSatellite] = useState(true);
   const [bbox, setBbox] = useState<BBox | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [sheetTall, setSheetTall] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [noticeFor, setNoticeFor] = useState<ModuleId | null>(module.plannedStage ? module.id : null);
 
@@ -68,6 +73,7 @@ export default function App() {
   const cities = useCitiesInView(bbox);
   const city = useCity(cityId);
   const stats = useCityStatistics(cityId);
+  const day = selectDay(usePasses(cityId), dateParam);
   const vulnerability = useVulnerability(cityId);
   const population = usePopulation(cityId, activeLayer === "population");
   const green = useGreenSpaces(cityId, showGreen);
@@ -84,9 +90,9 @@ export default function App() {
   const hasDashboard = DASHBOARD_MODULES.includes(module.id);
   const showDashboard = hasDashboard && viewParam === "dashboard" && cityId !== null;
   const compareIds = (compareParam ?? (cityId !== null ? String(cityId) : ""))
-    .split(",").filter((x) => /^\d+$/.test(x)).map(Number).slice(0, 5);
+    .split(",").filter((x) => /^\d+$/.test(x)).map(Number).slice(0, MAX_COMPARE);
   const page = module.id === "comparison" ? "comparison" : module.id === "settings" ? "settings"
-    : module.id === "reports" ? "reports" : showDashboard ? "dashboard" : null;
+    : module.id === "reports" ? "reports" : module.id === "ai" ? "ai" : showDashboard ? "dashboard" : null;
   const zones = usePriorityZones(cityId, 10, module.id === "planner");
   const apiDown = health.isError;
 
@@ -133,8 +139,14 @@ export default function App() {
         )}
 
         {cityId !== null && (
-          <div className="z-10 shrink-0 border-b border-slate-200 bg-slate-50 p-2">
-            <StatCards stats={stats.data} loading={stats.isLoading} />
+          <div className={`z-10 shrink-0 border-b border-slate-200 bg-slate-50 p-2 ${page ? "max-sm:hidden" : ""}`}>
+            {day && (
+              <p role="status" className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                <span>Showing temperature and vegetation for <b>{fmtDate(day.date)}</b>. Maps and the index stay on the latest analysis.</span>
+                <button type="button" onClick={() => setDateParam(null)} className="font-medium text-orange-700 underline">Back to latest</button>
+              </p>
+            )}
+            <StatCards stats={stats.data} loading={stats.isLoading} day={day} />
           </div>
         )}
 
@@ -150,6 +162,7 @@ export default function App() {
               activeLayer={activeLayer}
               showGreenSpaces={showGreen}
               showCities={showCities}
+              showSatellite={showSatellite}
               onBoundsChange={setBbox}
               onSelectCity={selectCity}
               focus={focus}
@@ -157,22 +170,11 @@ export default function App() {
             />
           </Suspense>
 
-          <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col items-start gap-2">
-            <button onClick={() => setLayersOpen((o) => !o)} aria-expanded={layersOpen}
-              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm md:hidden">
-              <Layers className="h-4 w-4" /> Layers
-            </button>
-            <div className={`pointer-events-auto ${layersOpen ? "block" : "hidden"} md:block`}>
-              <LayerControl active={activeLayer} onChange={setActiveLayer} showGreenSpaces={showGreen}
-                onToggleGreen={setShowGreen} showCities={showCities} onToggleCities={setShowCities} hasCity={cityId !== null}
-                uhviMeta={vulnerability.data?.metadata as UhviRunMeta | undefined} />
+          {noticeModule && (
+            <div className="absolute left-2 top-2 z-10">
+              <ModuleNotice module={noticeModule} onClose={() => setNoticeFor(null)} />
             </div>
-            {noticeModule && (
-              <div className="pointer-events-auto">
-                <ModuleNotice module={noticeModule} onClose={() => setNoticeFor(null)} />
-              </div>
-            )}
-          </div>
+          )}
 
           {page && (
             <div className="absolute inset-0 z-20">
@@ -190,6 +192,7 @@ export default function App() {
               {page === "comparison" && (
                 <Comparison ids={compareIds} onChange={(ids) => setCompareParam(ids.length ? ids.join(",") : "")} />
               )}
+              {page === "ai" && <AiModel key={cityId} cityId={cityId} cityName={city.data?.name} />}
               {page === "settings" && (
                 <ModelSettings cityId={cityId} cityName={city.data?.name} onRequestLogin={() => setLoginOpen(true)} />
               )}
@@ -214,12 +217,23 @@ export default function App() {
 
           {/* Mobile / tablet: city details as a bottom sheet */}
           {cityId !== null && !isDesktop && !page && (
-            <div className="absolute inset-x-0 bottom-0 z-20 h-[55%] overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl">
-              <CityPanel city={city.data} stats={stats.data} loading={city.isLoading} error={city.error}
-                onClose={() => selectCity(null)} onRequestLogin={() => setLoginOpen(true)} />
+            <div className={`absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl transition-[height] ${sheetTall ? "h-[85%]" : "h-[34%]"}`}>
+              <button type="button" onClick={() => setSheetTall((t) => !t)} aria-expanded={sheetTall}
+                aria-label={sheetTall ? "Show less" : "Show more"}
+                className="flex shrink-0 items-center justify-center gap-1 py-1 text-[11px] text-slate-500 hover:bg-slate-50">
+                {sheetTall ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronUp className="h-4 w-4" aria-hidden />}
+                {sheetTall ? "Less" : "More details"}
+              </button>
+              <div className="min-h-0 flex-1"><CityPanel city={city.data} stats={stats.data} loading={city.isLoading} error={city.error}
+                onClose={() => selectCity(null)} onRequestLogin={() => setLoginOpen(true)} /></div>
             </div>
           )}
         </div>
+
+        <LayerControl active={activeLayer} onChange={setActiveLayer} showGreenSpaces={showGreen}
+          onToggleGreen={setShowGreen} showCities={showCities} onToggleCities={setShowCities} hasCity={cityId !== null}
+          showSatellite={showSatellite} onToggleSatellite={setShowSatellite}
+          uhviMeta={vulnerability.data?.metadata as UhviRunMeta | undefined} />
       </main>
 
       {isDesktop && (

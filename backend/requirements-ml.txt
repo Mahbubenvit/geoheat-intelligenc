@@ -1,0 +1,3 @@
+# Optional: the surface-temperature model experiment (scripts/train_lst_model.py).
+-r requirements.txt
+scikit-learn>=1.6

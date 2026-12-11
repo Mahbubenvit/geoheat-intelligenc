@@ -97,7 +97,7 @@ describe("App", () => {
     renderWithProviders(<App />);
     await userEvent.click(screen.getByRole("button", { name: /City Comparison/ }));
     expect(await screen.findByRole("heading", { name: "City comparison" })).toBeInTheDocument();
-    expect(screen.getByText(/Add two to five cities/)).toBeInTheDocument();
+    expect(screen.getByText(/Add two to 10 cities/)).toBeInTheDocument();
   });
 
   it("warns when the backend is down", async () => {
@@ -113,5 +113,20 @@ describe("App", () => {
     const panel = screen.getByRole("complementary", { name: /city details/i });
     await userEvent.click(await within(panel).findByRole("button", { name: /log in to download/i }));
     expect(await screen.findByRole("heading", { name: /log in to geoheat/i, hidden: true })).toBeInTheDocument();
+  });
+
+  it("updates the top cards when a date is chosen, and can go back", async () => {
+    window.location.hash = `#city=${dresden.id}`;
+    mockFetch({ ...base, [`GET /api/cities/${dresden.id}/history`]: [{
+      scene_id: "x", date: "2026-01-20", kind: "temperature", satellite: "landsat-8", sensor: "OLI/TIRS", resolution_m: 30,
+      valid_pixel_fraction: 0.8, mean_lst_c: 1.4, min_lst_c: -2, max_lst_c: 9,
+    }] });
+    renderWithProviders(<App />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "20 Jan 2026 · day temp." }))[0]!);
+    const cards = screen.getAllByTestId("stat-card");
+    expect(cards[0]).toHaveTextContent("1.4 °C");
+    expect(cards[3]).toHaveTextContent("No vegetation on 20 Jan 2026");
+    await userEvent.click(screen.getByRole("button", { name: /back to latest/i }));
+    expect(screen.getAllByTestId("stat-card")[0]).not.toHaveTextContent("1.4 °C");
   });
 });

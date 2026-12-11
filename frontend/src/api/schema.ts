@@ -172,6 +172,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cities/analysed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analysed Cities
+         * @description Cities that have processed results (land surface temperature or a UHVI run),
+         *     newest first. Used to pick cities for comparison; all other cities show "No data".
+         */
+        get: operations["analysed_cities_api_cities_analysed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cities/compare": {
         parameters: {
             query?: never;
@@ -289,6 +310,49 @@ export interface paths {
          *     cells and the per-scene time series. From the latest run (real data first).
          */
         get: operations["city_dashboard_api_cities__city_id__dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cities/{city_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City History
+         * @description Year-round temperature and NDVI per satellite pass, newest first, filled in with
+         *     `python -m scripts.backfill`. Separate from the analysis behind the maps.
+         */
+        get: operations["city_history_api_cities__city_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cities/{city_id}/ai-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City Ai Model
+         * @description Saved report of the surface-temperature model: accuracy on unseen blocks of the city,
+         *     input influence and held-out predictions per cell. `null` until trained with
+         *     `python -m scripts.train_lst_model`.
+         */
+        get: operations["city_ai_model_api_cities__city_id__ai_model_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -849,6 +913,47 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalysedCity */
+        AnalysedCity: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Name Ascii */
+            name_ascii: string;
+            /** City Code */
+            city_code: string;
+            /** Admin1 Name */
+            admin1_name: string | null;
+            /** Country Iso */
+            country_iso: string;
+            /** Country Name */
+            country_name: string;
+            /** Population */
+            population: number | null;
+            /** Population Source */
+            population_source: string | null;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Area Km2 */
+            area_km2: number | null;
+            /** Has Boundary */
+            has_boundary: boolean;
+            /**
+             * Latest Result
+             * @description Latest satellite observation or UHVI run
+             */
+            latest_result: string | null;
+            /** Has Uhvi */
+            has_uhvi: boolean;
+            /**
+             * Is Sample
+             * @description True if every stored result for this city is synthetic sample data
+             */
+            is_sample: boolean;
+        };
         /**
          * AnalysisParams
          * @description Options for the ``full`` job (Stage 6 raster pipeline → UHVI).
@@ -1366,6 +1471,41 @@ export interface components {
             /** Class */
             class?: string | null;
         };
+        /** HistoryPass */
+        HistoryPass: {
+            /** Scene Id */
+            scene_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "temperature" | "vegetation";
+            /** Satellite */
+            satellite: string | null;
+            /** Sensor */
+            sensor: string;
+            /** Resolution M */
+            resolution_m: number;
+            /** Valid Pixel Fraction */
+            valid_pixel_fraction: number;
+            /** Mean Lst C */
+            mean_lst_c?: number | null;
+            /** Min Lst C */
+            min_lst_c?: number | null;
+            /** Max Lst C */
+            max_lst_c?: number | null;
+            /** Mean Ndvi */
+            mean_ndvi?: number | null;
+            /** Vegetation Percentage */
+            vegetation_percentage?: number | null;
+            /** Ndvi Threshold */
+            ndvi_threshold?: number | null;
+        };
         /**
          * IngestParams
          * @description Options for ``ingest_*`` jobs (open-data acquisition, Stage 5).
@@ -1435,6 +1575,77 @@ export interface components {
             started_at: string | null;
             /** Completed At */
             completed_at: string | null;
+        };
+        /** LstModelImportance */
+        LstModelImportance: {
+            /** Feature */
+            feature: string;
+            /** Label */
+            label: string;
+            /**
+             * R2 Drop
+             * @description Loss in held-out R² when this input is shuffled
+             */
+            r2_drop: number;
+        };
+        /** LstModelReport */
+        LstModelReport: {
+            /**
+             * Run Date
+             * Format: date-time
+             */
+            run_date: string;
+            /**
+             * Trained At
+             * Format: date-time
+             */
+            trained_at: string;
+            /**
+             * Outdated
+             * @description True if the city was re-analysed after training
+             */
+            outdated: boolean;
+            /** Cells Used */
+            cells_used: number;
+            /** Cells Total */
+            cells_total: number;
+            /** Block Km */
+            block_km: number;
+            /** Folds */
+            folds: number;
+            /** Cell M */
+            cell_m: number;
+            /** Lst Mean C */
+            lst_mean_c: number;
+            /** Lst Sd C */
+            lst_sd_c: number;
+            /** Chosen Model */
+            chosen_model: string;
+            /** Models */
+            models: components["schemas"]["LstModelScore"][];
+            /** Importance */
+            importance: components["schemas"]["LstModelImportance"][];
+            /**
+             * Cells
+             * @description [column west→east, row south→north, observed °C, predicted °C]
+             */
+            cells: [
+                number,
+                number,
+                number,
+                number
+            ][];
+        };
+        /** LstModelScore */
+        LstModelScore: {
+            /** Name */
+            name: string;
+            /** R2 */
+            r2: number;
+            /** Rmse C */
+            rmse_c: number;
+            /** Mae C */
+            mae_c: number;
         };
         /** ObservationOut */
         ObservationOut: {
@@ -1994,6 +2205,19 @@ export interface components {
              */
             S: number;
         };
+        /** UhviInputDates */
+        UhviInputDates: {
+            /**
+             * Heat
+             * @description Satellite dates behind the heat component
+             */
+            heat: string[];
+            /**
+             * Vegetation
+             * @description Satellite dates behind the vegetation component
+             */
+            vegetation: string[];
+        };
         /** UserAdminUpdate */
         UserAdminUpdate: {
             /** Role */
@@ -2128,6 +2352,8 @@ export interface components {
             };
             /** Is Sample */
             is_sample: boolean;
+            /** @description Null if the run did not record them */
+            input_dates?: components["schemas"]["UhviInputDates"] | null;
         };
     };
     responses: never;
@@ -2442,10 +2668,30 @@ export interface operations {
             };
         };
     };
+    analysed_cities_api_cities_analysed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysedCity"][];
+                };
+            };
+        };
+    };
     compare_cities_api_cities_compare_get: {
         parameters: {
             query: {
-                /** @description 2–5 comma-separated city ids */
+                /** @description 2–10 comma-separated city ids */
                 ids: string;
             };
             header?: never;
@@ -2640,6 +2886,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityDashboard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    city_history_api_cities__city_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                city_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPass"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    city_ai_model_api_cities__city_id__ai_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                city_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LstModelReport"] | null;
                 };
             };
             /** @description Validation Error */

@@ -10,6 +10,7 @@ import {
   NO_DATA_COLOR, UHVI_CLASSES, UHVI_COLORS,
 } from "../lib/format";
 import DataSources from "./DataSources";
+import DateBrowser from "./DateBrowser";
 import SampleBadge from "./SampleBadge";
 
 interface Props {
@@ -40,6 +41,8 @@ function Section({ title, children, sample }: { title: string; children: React.R
     </section>
   );
 }
+
+const fmtDates = (dates: string[]) => (dates.length ? dates.map(fmtDate).join(", ") : "none");
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-slate-400">{children}</p>;
@@ -116,7 +119,9 @@ export default function CityPanel({ city, stats, loading, error, onClose, onRequ
           <Row label="Boundary" value={city.has_boundary ? fmtArea(city.area_km2) : "Not yet retrieved"} />
         </dl>
 
-        <Section title="Land surface temperature" sample={!!stats?.heat && Object.values(stats.heat).some((h) => h?.is_sample)}>
+        <DateBrowser key={city.id} cityId={city.id} />
+
+        <Section title="Land surface temperature · latest analysis" sample={!!stats?.heat && Object.values(stats.heat).some((h) => h?.is_sample)}>
           {stats?.heat ? (
             <dl>
               {(["day", "night"] as const).map((t) => {
@@ -143,7 +148,7 @@ export default function CityPanel({ city, stats, loading, error, onClose, onRequ
           </details>
         </Section>
 
-        <Section title="Vegetation" sample={stats?.vegetation?.is_sample}>
+        <Section title="Vegetation · latest analysis" sample={stats?.vegetation?.is_sample}>
           {stats?.vegetation ? (
             <dl>
               <Row label="Mean NDVI" value={fmtNdvi(stats.vegetation.mean_ndvi)} />
@@ -197,6 +202,12 @@ export default function CityPanel({ city, stats, loading, error, onClose, onRequ
               <p className="mt-1 text-[11px] text-slate-500">
                 UHVI = {Object.entries(vul.weights).filter(([, w]) => w > 0).map(([k, w]) => `${w}·${k}`).join(" + ")} · model {vul.model_version} ·{" "}
                 {fmtDate(vul.analysis_date)}. Initial weighting – not a validated model.
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                {vul.input_dates
+                  ? `Built from satellite passes – heat: ${fmtDates(vul.input_dates.heat)}; vegetation: ${fmtDates(vul.input_dates.vegetation)}.`
+                  : "The satellite dates behind this index were not recorded."}{" "}
+                It does not change with the chosen date.
               </p>
             </>
           ) : <Empty>No vulnerability index computed yet.</Empty>}
